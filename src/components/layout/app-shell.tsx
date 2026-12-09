@@ -1,31 +1,60 @@
 "use client";
 
-import { Menu, PanelLeftClose, PanelLeftOpen, X } from "lucide-react";
+import { LogIn, LogOut, Menu, PanelLeftClose, PanelLeftOpen, UserPlus, X } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useState, type ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 
 import { BrandMark } from "@/components/layout/brand-mark";
-import { PRIMARY_NAV_ITEMS } from "@/components/layout/navigation-config";
+import { getVisibleNavItems } from "@/components/layout/navigation-config";
 import { ThemeToggle } from "@/components/layout/theme-toggle";
 import { SPRING_INDICATOR, TRANSITION_FAST } from "@/components/motion/motion-tokens";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import { signOutAction } from "@/features/auth/actions";
+import type { AuthSessionContext } from "@/lib/auth/session";
 import { cn } from "@/lib/utils/cn";
 
 interface AppShellProps {
   children: ReactNode;
-  isSupabaseConfigured: boolean;
+  authContext: AuthSessionContext;
 }
 
-export function AppShell({ children, isSupabaseConfigured }: AppShellProps) {
+const MINIMAL_AUTH_PATHS = ["/login", "/register", "/forgot-password", "/reset-password"];
+
+export function AppShell({ children, authContext }: AppShellProps) {
   const pathname = usePathname();
   const [collapsed, setCollapsed] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
-  const mobileQuickItems = PRIMARY_NAV_ITEMS.filter((item) => item.mobilePrimary);
+  const visibleItems = useMemo(() => getVisibleNavItems(authContext), [authContext]);
+  const mobileQuickItems = useMemo(
+    () => visibleItems.filter((item) => item.mobilePrimary).slice(0, 4),
+    [visibleItems],
+  );
+
+  const isMinimalAuthRoute = MINIMAL_AUTH_PATHS.some((path) => pathname.startsWith(path));
+
+  if (isMinimalAuthRoute) {
+    return (
+      <div className="min-h-screen bg-canvas text-foreground">
+        <header className="flex h-14 items-center justify-between border-b border-border bg-surface/90 px-4 sm:px-6">
+          <Link href="/" className="flex items-center gap-2 text-sm font-semibold tracking-tight">
+            <BrandMark className="h-6 w-6" />
+            <span>Smart Attendance</span>
+          </Link>
+          <ThemeToggle />
+        </header>
+        <main className="mx-auto w-full max-w-5xl px-4 py-6 sm:px-6">{children}</main>
+      </div>
+    );
+  }
+
+  const activeInst =
+    authContext.memberships.find((m) => m.status === "active")?.institutionShortName ??
+    (authContext.user?.isSuperAdmin ? "Platform" : "AASTU Pilot");
 
   return (
     <TooltipProvider>
@@ -38,7 +67,6 @@ export function AppShell({ children, isSupabaseConfigured }: AppShellProps) {
             collapsed ? "w-[72px]" : "w-[256px]",
           )}
         >
-          {/* Brand Header */}
           <div className="flex h-14 items-center justify-between border-b border-border px-3.5">
             <Link
               href="/"
@@ -51,7 +79,7 @@ export function AppShell({ children, isSupabaseConfigured }: AppShellProps) {
                     Smart Attendance
                   </div>
                   <div className="truncate font-mono text-[10px] tracking-wider text-muted-foreground uppercase">
-                    AASTU Pilot · v0.1
+                    {activeInst}
                   </div>
                 </div>
               ) : null}
@@ -71,14 +99,13 @@ export function AppShell({ children, isSupabaseConfigured }: AppShellProps) {
             </Button>
           </div>
 
-          {/* Navigation Items */}
           <nav className="flex-1 space-y-1 overflow-y-auto px-2.5 py-3">
-            {PRIMARY_NAV_ITEMS.map((item) => {
+            {visibleItems.map((item) => {
               const Icon = item.icon;
               const isActive =
-                item.href === "/" ? pathname === "/" : pathname.startsWith(item.href);
+                item.href === "/" ? pathname === "/" : pathname === item.href || pathname.startsWith(`${item.href}/`);
 
-              const linkContent = item.availableInPhase0 ? (
+              const linkNode = (
                 <Link
                   href={item.href}
                   className={cn(
@@ -101,75 +128,82 @@ export function AppShell({ children, isSupabaseConfigured }: AppShellProps) {
                     <span className="relative z-10 flex-1 truncate">{item.label}</span>
                   ) : null}
                 </Link>
-              ) : (
-                <div
-                  aria-disabled="true"
-                  className={cn(
-                    "flex h-9 cursor-not-allowed items-center gap-2.5 rounded-md px-2.5 text-xs font-medium text-muted-foreground/75 select-none",
-                    collapsed && "justify-center px-0",
-                  )}
-                >
-                  <Icon className="size-4 shrink-0 opacity-65" />
-                  {!collapsed ? (
-                    <>
-                      <span className="flex-1 truncate">{item.label}</span>
-                      <span className="rounded-sm border border-border bg-muted px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground">
-                        {item.phase}
-                      </span>
-                    </>
-                  ) : null}
-                </div>
               );
 
               if (collapsed) {
                 return (
                   <Tooltip key={item.id}>
-                    <TooltipTrigger asChild>{linkContent}</TooltipTrigger>
-                    <TooltipContent side="right">
-                      {item.label}
-                      {!item.availableInPhase0 ? ` (${item.phase})` : ""}
-                    </TooltipContent>
+                    <TooltipTrigger asChild>{linkNode}</TooltipTrigger>
+                    <TooltipContent side="right">{item.label}</TooltipContent>
                   </Tooltip>
                 );
               }
 
-              return <div key={item.id}>{linkContent}</div>;
+              return <div key={item.id}>{linkNode}</div>;
             })}
           </nav>
 
-          {/* Footer Connection Indicator */}
+          {/* Footer Account / Connection Summary */}
           <div className="border-t border-border p-3">
-            {collapsed ? (
+            {authContext.user ? (
+              collapsed ? (
+                <form action={signOutAction} className="flex justify-center">
+                  <Button variant="ghost" size="icon-sm" type="submit" aria-label="Sign out">
+                    <LogOut className="size-4" />
+                  </Button>
+                </form>
+              ) : (
+                <div className="space-y-2 rounded-md border border-border bg-muted/50 p-2.5">
+                  <div className="min-w-0">
+                    <p className="truncate text-xs font-semibold text-foreground">
+                      {authContext.user.fullName}
+                    </p>
+                    <p className="truncate font-mono text-[10px] text-secondary-foreground">
+                      {authContext.user.email}
+                    </p>
+                  </div>
+                  <div className="flex items-center justify-between gap-2">
+                    <Link
+                      href="/onboarding"
+                      className="text-[11px] font-medium text-primary hover:underline"
+                    >
+                      Memberships
+                    </Link>
+                    <form action={signOutAction}>
+                      <Button variant="ghost" size="sm" type="submit" className="h-7 px-2 text-[11px]">
+                        <LogOut className="size-3.5" />
+                        Sign out
+                      </Button>
+                    </form>
+                  </div>
+                </div>
+              )
+            ) : collapsed ? (
               <Tooltip>
                 <TooltipTrigger asChild>
                   <div className="flex justify-center">
                     <span
                       className={cn(
                         "size-2.5 rounded-full",
-                        isSupabaseConfigured ? "bg-present" : "bg-warning",
+                        authContext.supabaseConfigured ? "bg-present" : "bg-warning",
                       )}
-                      aria-label={
-                        isSupabaseConfigured ? "Supabase configured" : "Supabase awaiting keys"
-                      }
                     />
                   </div>
                 </TooltipTrigger>
                 <TooltipContent side="right">
-                  {isSupabaseConfigured
-                    ? "Hosted Supabase connected"
-                    : "Hosted Supabase keys pending"}
+                  {authContext.supabaseConfigured ? "Supabase connected" : "Awaiting Supabase keys"}
                 </TooltipContent>
               </Tooltip>
             ) : (
               <div className="flex items-center justify-between rounded-md border border-border bg-muted/60 px-2.5 py-2">
                 <div className="min-w-0">
-                  <p className="text-[11px] font-medium text-foreground">Platform Status</p>
+                  <p className="text-[11px] font-medium text-foreground">Database</p>
                   <p className="truncate font-mono text-[10px] text-secondary-foreground">
-                    {isSupabaseConfigured ? "Supabase env ready" : "Phase 0 · Local shell"}
+                    {authContext.supabaseConfigured ? "Supabase ready" : "Keys pending"}
                   </p>
                 </div>
-                <Badge variant={isSupabaseConfigured ? "present" : "warning"}>
-                  {isSupabaseConfigured ? "Ready" : "Pending"}
+                <Badge variant={authContext.supabaseConfigured ? "present" : "warning"}>
+                  {authContext.supabaseConfigured ? "Live" : "Setup"}
                 </Badge>
               </div>
             )}
@@ -183,7 +217,6 @@ export function AppShell({ children, isSupabaseConfigured }: AppShellProps) {
             collapsed ? "lg:pl-[72px]" : "lg:pl-[256px]",
           )}
         >
-          {/* Sticky Top Bar */}
           <header className="sticky top-0 z-20 flex h-14 items-center justify-between border-b border-border bg-surface/90 px-4 backdrop-blur-sm sm:px-6">
             <div className="flex items-center gap-3">
               <Button
@@ -200,85 +233,89 @@ export function AppShell({ children, isSupabaseConfigured }: AppShellProps) {
                 <span className="text-sm font-semibold tracking-tight">Smart Attendance</span>
               </div>
               <div className="hidden items-center gap-2 lg:flex">
-                <span className="font-mono text-[11px] text-muted-foreground">
-                  PLATFORM FOUNDATION
+                <span className="font-mono text-[11px] text-muted-foreground uppercase">
+                  {activeInst}
                 </span>
                 <span className="text-border-strong">/</span>
                 <span className="text-xs font-medium text-foreground">
-                  {PRIMARY_NAV_ITEMS.find((item) =>
+                  {visibleItems.find((item) =>
                     item.href === "/" ? pathname === "/" : pathname.startsWith(item.href),
                   )?.label ?? "Workspace"}
                 </span>
               </div>
             </div>
 
-            <div className="flex items-center gap-2.5">
-              <Badge variant={isSupabaseConfigured ? "present" : "neutral"} className="hidden sm:inline-flex">
-                <span
-                  className={cn(
-                    "size-1.5 rounded-full",
-                    isSupabaseConfigured ? "bg-present" : "bg-muted-foreground",
-                  )}
-                />
-                {isSupabaseConfigured ? "Supabase Env Configured" : "Phase 0 · Foundation"}
-              </Badge>
+            <div className="flex items-center gap-2">
+              {!authContext.user ? (
+                <>
+                  <Button asChild variant="ghost" size="sm">
+                    <Link href="/login">
+                      <LogIn className="size-3.5" />
+                      Sign in
+                    </Link>
+                  </Button>
+                  <Button asChild size="sm" className="hidden sm:inline-flex">
+                    <Link href="/register">
+                      <UserPlus className="size-3.5" />
+                      Register
+                    </Link>
+                  </Button>
+                </>
+              ) : (
+                <Badge variant="default" className="hidden sm:inline-flex">
+                  {authContext.user.isSuperAdmin
+                    ? "Super Admin"
+                    : authContext.memberships.find((m) => m.status === "active")?.role ??
+                      "Pending Verification"}
+                </Badge>
+              )}
               <ThemeToggle />
             </div>
           </header>
 
-          {/* Workspace Container */}
           <main className="mx-auto w-full max-w-[1320px] flex-1 px-4 pt-6 pb-24 sm:px-6 lg:pb-10">
             {children}
           </main>
         </div>
 
-        {/* Mobile Bottom Navigation */}
-        <nav
-          aria-label="Mobile quick navigation"
-          className="fixed inset-x-0 bottom-0 z-30 grid h-15 grid-cols-4 border-t border-border bg-surface/95 backdrop-blur-sm lg:hidden"
-        >
-          {mobileQuickItems.map((item) => {
-            const Icon = item.icon;
-            const isActive =
-              item.href === "/" ? pathname === "/" : pathname.startsWith(item.href);
+        {/* Mobile Bottom Quick Nav */}
+        {mobileQuickItems.length > 0 ? (
+          <nav
+            aria-label="Mobile quick navigation"
+            className="fixed inset-x-0 bottom-0 z-30 flex h-15 items-stretch justify-around border-t border-border bg-surface/95 backdrop-blur-sm lg:hidden"
+          >
+            {mobileQuickItems.map((item) => {
+              const Icon = item.icon;
+              const isActive =
+                item.href === "/"
+                  ? pathname === "/"
+                  : pathname === item.href || pathname.startsWith(`${item.href}/`);
 
-            if (!item.availableInPhase0) {
               return (
-                <div
+                <Link
                   key={item.id}
-                  aria-disabled="true"
-                  className="flex flex-col items-center justify-center gap-1 text-muted-foreground/60"
+                  href={item.href}
+                  className={cn(
+                    "relative flex flex-1 flex-col items-center justify-center gap-1 transition-colors",
+                    isActive ? "text-primary" : "text-secondary-foreground",
+                  )}
                 >
+                  {isActive ? (
+                    <motion.span
+                      layoutId="mobile-nav-indicator"
+                      transition={SPRING_INDICATOR}
+                      className="absolute top-0 h-0.5 w-10 rounded-full bg-primary"
+                    />
+                  ) : null}
                   <Icon className="size-4" />
                   <span className="text-[10px] font-medium">{item.label}</span>
-                </div>
+                </Link>
               );
-            }
+            })}
+          </nav>
+        ) : null}
 
-            return (
-              <Link
-                key={item.id}
-                href={item.href}
-                className={cn(
-                  "relative flex flex-col items-center justify-center gap-1 transition-colors",
-                  isActive ? "text-primary" : "text-secondary-foreground",
-                )}
-              >
-                {isActive ? (
-                  <motion.span
-                    layoutId="mobile-nav-indicator"
-                    transition={SPRING_INDICATOR}
-                    className="absolute top-0 h-0.5 w-10 rounded-full bg-primary"
-                  />
-                ) : null}
-                <Icon className="size-4" />
-                <span className="text-[10px] font-medium">{item.label}</span>
-              </Link>
-            );
-          })}
-        </nav>
-
-        {/* Mobile Slide-Over Drawer */}
+        {/* Mobile Drawer */}
         <AnimatePresence>
           {mobileMenuOpen ? (
             <div className="fixed inset-0 z-50 lg:hidden">
@@ -302,9 +339,7 @@ export function AppShell({ children, isSupabaseConfigured }: AppShellProps) {
                     <BrandMark />
                     <div>
                       <div className="text-sm font-semibold">Smart Attendance</div>
-                      <div className="font-mono text-[10px] text-muted-foreground">
-                        AASTU Pilot · Phase 0
-                      </div>
+                      <div className="font-mono text-[10px] text-muted-foreground">{activeInst}</div>
                     </div>
                   </div>
                   <Button
@@ -317,29 +352,11 @@ export function AppShell({ children, isSupabaseConfigured }: AppShellProps) {
                   </Button>
                 </div>
 
-                <nav className="flex-1 space-y-1 p-3">
-                  {PRIMARY_NAV_ITEMS.map((item) => {
+                <nav className="flex-1 space-y-1 overflow-y-auto p-3">
+                  {visibleItems.map((item) => {
                     const Icon = item.icon;
                     const isActive =
                       item.href === "/" ? pathname === "/" : pathname.startsWith(item.href);
-
-                    if (!item.availableInPhase0) {
-                      return (
-                        <div
-                          key={item.id}
-                          aria-disabled="true"
-                          className="flex h-10 items-center justify-between rounded-md px-3 text-xs font-medium text-muted-foreground/75"
-                        >
-                          <span className="flex items-center gap-2.5">
-                            <Icon className="size-4 opacity-65" />
-                            {item.label}
-                          </span>
-                          <span className="rounded-sm border border-border bg-muted px-1.5 py-0.5 font-mono text-[10px]">
-                            {item.phase}
-                          </span>
-                        </div>
-                      );
-                    }
 
                     return (
                       <Link
@@ -359,6 +376,17 @@ export function AppShell({ children, isSupabaseConfigured }: AppShellProps) {
                     );
                   })}
                 </nav>
+
+                {authContext.user ? (
+                  <div className="border-t border-border p-3">
+                    <form action={signOutAction}>
+                      <Button variant="outline" size="sm" type="submit" className="w-full">
+                        <LogOut className="size-4" />
+                        Sign out ({authContext.user.fullName})
+                      </Button>
+                    </form>
+                  </div>
+                ) : null}
               </motion.aside>
             </div>
           ) : null}

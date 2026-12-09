@@ -4,14 +4,24 @@ import { NextResponse, type NextRequest } from "next/server";
 import { getPublicEnvStatus } from "@/lib/env";
 import type { Database } from "@/types/database";
 
+const PROTECTED_PREFIXES = [
+  "/super-admin",
+  "/institution",
+  "/department",
+  "/lecturer",
+  "/student",
+  "/events",
+  "/analytics",
+  "/notifications",
+  "/onboarding",
+];
+
 /**
- * Refreshes Supabase auth session cookies on incoming requests when configured.
- * Gracefully passes through during Phase 0 before hosted Supabase credentials are added.
+ * Refreshes Supabase auth cookies and enforces authentication on protected routes
+ * once hosted Supabase credentials are configured.
  */
 export async function updateSupabaseSession(request: NextRequest): Promise<NextResponse> {
-  let response = NextResponse.next({
-    request,
-  });
+  let response = NextResponse.next({ request });
 
   const envStatus = getPublicEnvStatus();
   if (!envStatus.isSupabaseConfigured) {
@@ -33,9 +43,7 @@ export async function updateSupabaseSession(request: NextRequest): Promise<NextR
         for (const { name, value } of cookiesToSet) {
           request.cookies.set(name, value);
         }
-        response = NextResponse.next({
-          request,
-        });
+        response = NextResponse.next({ request });
         for (const { name, value, options } of cookiesToSet) {
           response.cookies.set(name, value, options);
         }
@@ -43,8 +51,21 @@ export async function updateSupabaseSession(request: NextRequest): Promise<NextR
     },
   });
 
-  // Trigger session refresh when an auth cookie exists; route guards will be added in Phase 1.
-  await supabase.auth.getUser();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  const { pathname } = request.nextUrl;
+  const isProtected = PROTECTED_PREFIXES.some(
+    (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`),
+  );
+
+  if (isProtected && !user) {
+    const loginUrl = request.nextUrl.clone();
+    loginUrl.pathname = "/login";
+    loginUrl.searchParams.set("redirectTo", pathname);
+    return NextResponse.redirect(loginUrl);
+  }
 
   return response;
 }

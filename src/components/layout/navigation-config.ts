@@ -1,83 +1,132 @@
 import {
   Activity,
+  Bell,
+  BookOpen,
   Building2,
   CalendarDays,
   Compass,
+  GraduationCap,
   Layers3,
   QrCode,
-  ShieldCheck,
+  Shield,
+  University,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
+
+import type { AuthSessionContext } from "@/lib/auth/session";
+import type { InstitutionRole } from "@/types/database";
 
 export interface NavItemConfig {
   id: string;
   label: string;
   href: string;
   icon: LucideIcon;
-  phase: string;
-  availableInPhase0: boolean;
   mobilePrimary?: boolean;
+  /** Roles allowed to see this nav item when authenticated. Empty = visible to all signed-in users. */
+  roles?: InstitutionRole[];
+  requiresSuperAdmin?: boolean;
+  publicVisible?: boolean;
 }
 
-export const PRIMARY_NAV_ITEMS: NavItemConfig[] = [
+export const ALL_NAV_ITEMS: NavItemConfig[] = [
   {
-    id: "foundation-overview",
-    label: "Overview",
+    id: "overview",
+    label: "Platform",
     href: "/",
     icon: Compass,
-    phase: "Phase 0",
-    availableInPhase0: true,
+    publicVisible: true,
     mobilePrimary: true,
   },
   {
-    id: "design-foundation",
-    label: "UI & Motion",
+    id: "foundation",
+    label: "Design System",
     href: "/foundation",
     icon: Layers3,
-    phase: "Phase 0",
-    availableInPhase0: true,
-    mobilePrimary: true,
+    publicVisible: true,
   },
   {
-    id: "academic-structure",
-    label: "Academics",
-    href: "/academics",
+    id: "super-admin",
+    label: "Super Admin",
+    href: "/super-admin",
+    icon: Shield,
+    requiresSuperAdmin: true,
+  },
+  {
+    id: "institution-admin",
+    label: "Institution",
+    href: "/institution",
+    icon: University,
+    roles: ["institution_admin"],
+  },
+  {
+    id: "department-admin",
+    label: "Department",
+    href: "/department",
     icon: Building2,
-    phase: "Phase 2",
-    availableInPhase0: false,
+    roles: ["institution_admin", "department_admin"],
   },
   {
-    id: "attendance-sessions",
-    label: "QR Sessions",
-    href: "/sessions",
-    icon: QrCode,
-    phase: "Phase 3",
-    availableInPhase0: false,
+    id: "lecturer",
+    label: "Lecturer",
+    href: "/lecturer",
+    icon: BookOpen,
+    roles: ["lecturer", "department_admin", "institution_admin"],
     mobilePrimary: true,
   },
   {
-    id: "events-clubs",
+    id: "student",
+    label: "My Attendance",
+    href: "/student",
+    icon: GraduationCap,
+    roles: ["student"],
+    mobilePrimary: true,
+  },
+  {
+    id: "scan-qr",
+    label: "Scan QR",
+    href: "/student/scan",
+    icon: QrCode,
+    roles: ["student"],
+    mobilePrimary: true,
+  },
+  {
+    id: "events",
     label: "Events & Clubs",
     href: "/events",
     icon: CalendarDays,
-    phase: "Phase 5",
-    availableInPhase0: false,
     mobilePrimary: true,
   },
   {
-    id: "analytics-audit",
+    id: "analytics",
     label: "Analytics",
     href: "/analytics",
     icon: Activity,
-    phase: "Phase 6",
-    availableInPhase0: false,
+    roles: ["institution_admin", "department_admin", "lecturer"],
   },
   {
-    id: "security-audit",
-    label: "Access & Audit",
-    href: "/access",
-    icon: ShieldCheck,
-    phase: "Phase 1",
-    availableInPhase0: false,
+    id: "notifications",
+    label: "Notifications",
+    href: "/notifications",
+    icon: Bell,
   },
 ];
+
+export function getVisibleNavItems(ctx: AuthSessionContext): NavItemConfig[] {
+  if (!ctx.user) {
+    return ALL_NAV_ITEMS.filter((item) => item.publicVisible);
+  }
+
+  const activeRoles = new Set(
+    ctx.memberships
+      .filter((m) => m.status === "active")
+      .map((m) => m.role),
+  );
+
+  return ALL_NAV_ITEMS.filter((item) => {
+    if (item.publicVisible && item.id === "foundation") return false;
+    if (item.requiresSuperAdmin) return ctx.user?.isSuperAdmin ?? false;
+    if (ctx.user?.isSuperAdmin) return true;
+    if (!item.roles || item.roles.length === 0) return true;
+    return item.roles.some((role) => activeRoles.has(role));
+  });
+}

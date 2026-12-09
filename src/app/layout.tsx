@@ -5,7 +5,7 @@ import type { ReactNode } from "react";
 import { AppShell } from "@/components/layout/app-shell";
 import { MotionProvider } from "@/components/motion/motion-provider";
 import { ThemeProvider } from "@/components/theme-provider";
-import { getPublicEnvStatus } from "@/lib/env";
+import { getAuthSessionContext } from "@/lib/auth/session";
 
 import "./globals.css";
 
@@ -39,8 +39,8 @@ export const viewport: Viewport = {
   ],
 };
 
-export default function RootLayout({ children }: { children: ReactNode }) {
-  const envStatus = getPublicEnvStatus();
+export default async function RootLayout({ children }: { children: ReactNode }) {
+  const authContext = await getAuthSessionContext();
 
   return (
     <html
@@ -51,9 +51,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       <body>
         <ThemeProvider>
           <MotionProvider>
-            <AppShell isSupabaseConfigured={envStatus.isSupabaseConfigured}>
-              {children}
-            </AppShell>
+            <AppShell authContext={authContext}>{children}</AppShell>
           </MotionProvider>
         </ThemeProvider>
       </body>
