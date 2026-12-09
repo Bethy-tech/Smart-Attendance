@@ -1,0 +1,182 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+
+@custom-variant dark (&:is(.dark *));
+
+/* ============================================================================
+ * Smart Attendance — Design Token System
+ * Precision academic SaaS aesthetic: high contrast, hairline borders,
+ * tabular numerals, restrained cobalt accent, cohesive light & dark modes.
+ * ============================================================================ */
+
+:root {
+  /* Surfaces */
+  --bg-canvas: #f8fafc;
+  --bg-surface: #ffffff;
+  --bg-elevated: #ffffff;
+  --bg-muted: #f1f5f9;
+  --bg-subtle: #e2e8f0;
+
+  /* Ink */
+  --text-primary: #0f172a;
+  --text-secondary: #475569;
+  --text-muted: #64748b;
+
+  /* Brand Accent — Academic Cobalt */
+  --primary: #1d4ed8;
+  --primary-hover: #1e40af;
+  --primary-foreground: #ffffff;
+  --primary-soft: #eff6ff;
+  --primary-soft-border: #bfdbfe;
+
+  /* Borders & Focus */
+  --border: #e2e8f0;
+  --border-strong: #cbd5e1;
+  --ring: #2563eb;
+
+  /* Semantic Attendance & System Statuses */
+  --status-present: #047857;
+  --status-present-soft: #ecfdf5;
+  --status-present-border: #a7f3d0;
+
+  --status-warning: #b45309;
+  --status-warning-soft: #fffbeb;
+  --status-warning-border: #fde68a;
+
+  --status-absent: #be123c;
+  --status-absent-soft: #fff1f2;
+  --status-absent-border: #fecdd3;
+
+  --status-excused: #4338ca;
+  --status-excused-soft: #eef2ff;
+  --status-excused-border: #c7d2fe;
+
+  /* Radii & Shadows */
+  --radius-sm: 0.375rem;
+  --radius-md: 0.5rem;
+  --radius-lg: 0.75rem;
+
+  --shadow-xs: 0 1px 2px 0 rgb(15 23 42 / 0.04);
+  --shadow-sm: 0 1px 3px 0 rgb(15 23 42 / 0.06), 0 1px 2px -1px rgb(15 23 42 / 0.04);
+  --shadow-md: 0 4px 12px -2px rgb(15 23 42 / 0.08), 0 2px 4px -2px rgb(15 23 42 / 0.04);
+}
+
+.dark {
+  /* Surfaces */
+  --bg-canvas: #090d16;
+  --bg-surface: #0f1624;
+  --bg-elevated: #161f32;
+  --bg-muted: #182235;
+  --bg-subtle: #233047;
+
+  /* Ink */
+  --text-primary: #f8fafc;
+  --text-secondary: #94a3b8;
+  --text-muted: #64748b;
+
+  /* Brand Accent — Accessible Cobalt */
+  --primary: #3b82f6;
+  --primary-hover: #60a5fa;
+  --primary-foreground: #090d16;
+  --primary-soft: rgb(37 99 235 / 0.14);
+  --primary-soft-border: rgb(59 130 246 / 0.3);
+
+  /* Borders & Focus */
+  --border: #1e293b;
+  --border-strong: #334155;
+  --ring: #60a5fa;
+
+  /* Semantic Statuses */
+  --status-present: #34d399;
+  --status-present-soft: rgb(16 185 129 / 0.12);
+  --status-present-border: rgb(52 211 153 / 0.25);
+
+  --status-warning: #fbbf24;
+  --status-warning-soft: rgb(245 158 11 / 0.12);
+  --status-warning-border: rgb(251 191 36 / 0.25);
+
+  --status-absent: #fb7185;
+  --status-absent-soft: rgb(244 63 94 / 0.12);
+  --status-absent-border: rgb(251 113 133 / 0.25);
+
+  --status-excused: #818cf8;
+  --status-excused-soft: rgb(99 102 241 / 0.14);
+  --status-excused-border: rgb(129 140 248 / 0.25);
+
+  /* Shadows */
+  --shadow-xs: 0 1px 2px 0 rgb(0 0 0 / 0.3);
+  --shadow-sm: 0 2px 4px 0 rgb(0 0 0 / 0.35);
+  --shadow-md: 0 8px 20px -4px rgb(0 0 0 / 0.5);
+}
+
+@theme inline {
+  --font-sans: var(--font-sans-loaded), ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-mono: var(--font-mono-loaded), ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  --color-canvas: var(--bg-canvas);
+  --color-surface: var(--bg-surface);
+  --color-elevated: var(--bg-elevated);
+  --color-muted: var(--bg-muted);
+  --color-subtle: var(--bg-subtle);
+
+  --color-foreground: var(--text-primary);
+  --color-secondary-foreground: var(--text-secondary);
+  --color-muted-foreground: var(--text-muted);
+
+  --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary-soft: var(--primary-soft);
+  --color-primary-soft-border: var(--primary-soft-border);
+
+  --color-border: var(--border);
+  --color-border-strong: var(--border-strong);
+  --color-ring: var(--ring);
+
+  --color-present: var(--status-present);
+  --color-present-soft: var(--status-present-soft);
+  --color-present-border: var(--status-present-border);
+
+  --color-warning: var(--status-warning);
+  --color-warning-soft: var(--status-warning-soft);
+  --color-warning-border: var(--status-warning-border);
+
+  --color-absent: var(--status-absent);
+  --color-absent-soft: var(--status-absent-soft);
+  --color-absent-border: var(--status-absent-border);
+
+  --color-excused: var(--status-excused);
+  --color-excused-soft: var(--status-excused-soft);
+  --color-excused-border: var(--status-excused-border);
+
+  --radius-sm: var(--radius-sm);
+  --radius-md: var(--radius-md);
+  --radius-lg: var(--radius-lg);
+
+  --shadow-xs: var(--shadow-xs);
+  --shadow-sm: var(--shadow-sm);
+  --shadow-md: var(--shadow-md);
+}
+
+@layer base {
+  * {
+    border-color: var(--border);
+  }
+
+  html {
+    color-scheme: light dark;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  body {
+    background-color: var(--bg-canvas);
+    color: var(--text-primary);
+    font-family: var(--font-sans);
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+  }
+
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+}
