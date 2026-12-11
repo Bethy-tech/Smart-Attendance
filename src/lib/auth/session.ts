@@ -1,5 +1,5 @@
-import { getPublicEnvStatus } from "@/lib/env";
-import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { getEnvStatus } from "@/lib/env";
+import { createServerClient } from "@/lib/neon/server";
 import type { InstitutionRole, MembershipStatus } from "@/types/database";
 
 export interface UserMembershipContext {
@@ -20,7 +20,7 @@ export interface OrganizationContext {
 }
 
 export interface AuthSessionContext {
-  supabaseConfigured: boolean;
+  databaseConfigured: boolean;
   user: {
     id: string;
     email: string;
@@ -36,45 +36,49 @@ export interface AuthSessionContext {
  * directly from Supabase using RLS-scoped server queries.
  */
 export async function getAuthSessionContext(): Promise<AuthSessionContext> {
-  const envStatus = getPublicEnvStatus();
-  if (!envStatus.isSupabaseConfigured) {
+  const envStatus = getEnvStatus();
+  if (!envStatus.isDatabaseConfigured) {
     return {
-      supabaseConfigured: false,
+      databaseConfigured: false,
       user: null,
       memberships: [],
       organizations: [],
     };
   }
 
-  const supabase = await createSupabaseServerClient();
+  const db = await createServerClient();
   const {
     data: { user },
-  } = await supabase.auth.getUser();
+  } = await db.auth.getUser();
 
   if (!user) {
     return {
-      supabaseConfigured: true,
+      databaseConfigured: true,
       user: null,
       memberships: [],
       organizations: [],
     };
   }
 
+  // Neon Auth owns the user record; make sure our profile row exists
+  // (the DB trigger usually does this already, this is the safety net).
+  await db.rpc("ensure_my_profile");
+
   const [{ data: profile }, { data: membershipRows }, { data: orgRows }] =
     await Promise.all([
-      supabase
+      db
         .from("profiles")
         .select("id, email, full_name, is_super_admin")
         .eq("id", user.id)
         .maybeSingle(),
-      supabase
+      db
         .from("institution_memberships")
         .select(
           "id, institution_id, department_id, institutional_id_number, role, status",
         )
         .eq("user_id", user.id)
         .order("created_at", { ascending: true }),
-      supabase
+      db
         .from("organization_memberships")
         .select("organization_id, role, status")
         .eq("user_id", user.id)
@@ -90,13 +94,13 @@ export async function getAuthSessionContext(): Promise<AuthSessionContext> {
 
   const [{ data: instRows }, { data: orgLookupRows }] = await Promise.all([
     instIds.length > 0
-      ? supabase
+      ? db
           .from("institutions")
           .select("id, name, short_name")
           .in("id", instIds)
       : Promise.resolve({ data: [] as { id: string; name: string; short_name: string }[] }),
     orgIds.length > 0
-      ? supabase
+      ? db
           .from("organizations")
           .select("id, name")
           .in("id", orgIds)
@@ -133,15 +137,11 @@ export async function getAuthSessionContext(): Promise<AuthSessionContext> {
   }));
 
   return {
-    supabaseConfigured: true,
+    databaseConfigured: true,
     user: {
       id: user.id,
       email: profile?.email ?? user.email ?? "",
-      fullName:
-        profile?.full_name ??
-        (typeof user.user_metadata?.full_name === "string"
-          ? user.user_metadata.full_name
-          : user.email?.split("@")[0] ?? "User"),
+      fullName: profile?.full_name ?? user.name ?? user.email?.split("@")[0] ?? "User",
       isSuperAdmin: profile?.is_super_admin ?? false,
     },
     memberships,

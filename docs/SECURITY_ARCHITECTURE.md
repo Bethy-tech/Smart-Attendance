@@ -2,11 +2,11 @@
 
 ## 1. Multi-Tenant Data Isolation
 - Every academic entity (`departments`, `academic_years`, `academic_terms`, `sections`, `courses`, `course_offerings`, `enrollments`, `attendance_sessions`, `attendance_records`, `correction_requests`) carries an explicit `institution_id` foreign key with composite indexes.
-- PostgreSQL Row Level Security (RLS) is enabled across all 24 tables in `supabase/migrations/0004_rls_policies_and_security_helpers.sql`.
+- PostgreSQL Row Level Security (RLS) is enabled across all 24 tables in `db/migrations/0004_rls_policies_and_security_helpers.sql`.
 - Non-recursive `SECURITY DEFINER` helper functions (`is_super_admin`, `has_institution_role`, `is_department_admin`, `is_offering_lecturer`, `is_offering_student`, `can_manage_session`) pin `SET search_path = public` to prevent search-path hijacking.
 
 ## 2. Server-Side Authorization & Key Boundaries
-- `SUPABASE_SERVICE_ROLE_KEY` is validated solely in `src/lib/env.ts` (`requireServerAdminEnv`) with an explicit `typeof window !== "undefined"` guard and used only in `src/lib/supabase/admin.ts`.
+- Neon credentials (`NEON_AUTH_BASE_URL`, `NEON_AUTH_COOKIE_SECRET`, `NEON_DATA_API_URL`) are validated solely in `src/lib/env.ts` (`requireNeonEnv`) with an explicit `typeof window !== "undefined"` guard and used only in server-only modules under `src/lib/neon/`. There is no service-role key: all data access runs as the signed-in user under RLS.
 - Client components never determine authorization or write attendance statuses directly. Session lifecycle, token rotation, QR verification, manual overrides, and correction approvals run inside verified server handlers and transactional PostgreSQL RPCs.
 
 ## 3. Onboarding Verification (Email Ownership != Institutional Membership)
@@ -22,4 +22,4 @@
 ## 5. Append-Only Audit Logs & Immutability Limits
 - Every session open/close, QR check-in, manual exception, and correction review writes an entry to `attendance_audit_logs`.
 - Trigger `trg_audit_logs_immutable` raises an exception on any `UPDATE` or `DELETE`, and `REVOKE UPDATE, DELETE, TRUNCATE` removes mutation privileges from `anon`, `authenticated`, and `service_role`.
-- **Documented limit:** As with any PostgreSQL database, an infrastructure-level database superuser or table owner (`postgres`) retains the DDL ability to disable triggers or modify table definitions outside application roles. Operational access to the database owner role must therefore remain tightly restricted in the hosted Supabase dashboard.
+- **Documented limit:** As with any PostgreSQL database, an infrastructure-level database superuser or table owner (`postgres`) retains the DDL ability to disable triggers or modify table definitions outside application roles. Operational access to the database owner role must therefore remain tightly restricted in the Neon Console.

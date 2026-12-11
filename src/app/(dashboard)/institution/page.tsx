@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import { EmptyState } from "@/components/shared/empty-state";
 import { InstitutionConsole } from "@/features/institutions/components/institution-console";
 import { requireRoleContext } from "@/lib/auth/guards";
-import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { createServerClient } from "@/lib/neon/server";
 import { Building2 } from "lucide-react";
 
 export const metadata: Metadata = {
@@ -12,11 +12,11 @@ export const metadata: Metadata = {
 
 export default async function InstitutionPage() {
   const { ctx, activeMembership } = await requireRoleContext(["institution_admin"]);
-  const supabase = await createSupabaseServerClient();
+  const db = await createServerClient();
 
   let institutionId = activeMembership?.institutionId;
   if (!institutionId && ctx.user.isSuperAdmin) {
-    const { data: firstInst } = await supabase
+    const { data: firstInst } = await db
       .from("institutions")
       .select("id")
       .limit(1)
@@ -42,32 +42,32 @@ export default async function InstitutionPage() {
     { data: membershipRows },
     { count: rosterUnclaimedCount },
   ] = await Promise.all([
-    supabase
+    db
       .from("institutions")
       .select("id, name, short_name, allowed_email_domains, settings")
       .eq("id", institutionId)
       .single(),
-    supabase
+    db
       .from("departments")
       .select("id, code, name, description")
       .eq("institution_id", institutionId)
       .order("code", { ascending: true }),
-    supabase
+    db
       .from("academic_years")
       .select("id, name, starts_on, ends_on, is_current")
       .eq("institution_id", institutionId)
       .order("starts_on", { ascending: false }),
-    supabase
+    db
       .from("academic_terms")
       .select("id, academic_year_id, name, term_number, starts_on, ends_on, is_current")
       .eq("institution_id", institutionId)
       .order("starts_on", { ascending: false }),
-    supabase
+    db
       .from("institution_memberships")
       .select("id, user_id, role, status, institutional_id_number, department_id, verification_note, created_at")
       .eq("institution_id", institutionId)
       .order("created_at", { ascending: false }),
-    supabase
+    db
       .from("institutional_roster_entries")
       .select("id", { count: "exact", head: true })
       .eq("institution_id", institutionId)
@@ -90,7 +90,7 @@ export default async function InstitutionPage() {
   const pendingUserIds = Array.from(new Set(pendingRows.map((p) => p.user_id)));
   const { data: profileRows } =
     pendingUserIds.length > 0
-      ? await supabase
+      ? await db
           .from("profiles")
           .select("id, full_name, email")
           .in("id", pendingUserIds)

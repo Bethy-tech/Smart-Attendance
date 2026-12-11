@@ -9,10 +9,10 @@ import { Label } from "@/components/ui/label";
 import { signUpAction } from "@/features/auth/actions";
 
 interface RegisterFormProps {
-  supabaseConfigured: boolean;
+  databaseConfigured: boolean;
 }
 
-export function RegisterForm({ supabaseConfigured }: RegisterFormProps) {
+export function RegisterForm({ databaseConfigured }: RegisterFormProps) {
   const [state, formAction, isPending] = useActionState(signUpAction, null);
 
   if (state?.ok && state.data.requiresEmailVerification) {
@@ -47,7 +47,7 @@ export function RegisterForm({ supabaseConfigured }: RegisterFormProps) {
           name="fullName"
           required
           placeholder="Abebe Kebede"
-          disabled={!supabaseConfigured || isPending}
+          disabled={!databaseConfigured || isPending}
         />
       </div>
 
@@ -60,7 +60,7 @@ export function RegisterForm({ supabaseConfigured }: RegisterFormProps) {
           autoComplete="email"
           required
           placeholder="abebe.kebede@aastustudent.edu.et"
-          disabled={!supabaseConfigured || isPending}
+          disabled={!databaseConfigured || isPending}
         />
         <p className="text-[11px] text-muted-foreground">
           Email verification proves ownership only; institutional access is verified on the next step.
@@ -76,7 +76,7 @@ export function RegisterForm({ supabaseConfigured }: RegisterFormProps) {
           autoComplete="new-password"
           required
           placeholder="At least 8 characters (upper, lower, number)"
-          disabled={!supabaseConfigured || isPending}
+          disabled={!databaseConfigured || isPending}
         />
       </div>
 
@@ -89,11 +89,11 @@ export function RegisterForm({ supabaseConfigured }: RegisterFormProps) {
           autoComplete="new-password"
           required
           placeholder="Repeat password"
-          disabled={!supabaseConfigured || isPending}
+          disabled={!databaseConfigured || isPending}
         />
       </div>
 
-      <Button type="submit" className="w-full" disabled={!supabaseConfigured || isPending}>
+      <Button type="submit" className="w-full" disabled={!databaseConfigured || isPending}>
         {isPending ? (
           <>
             <Loader2 className="size-4 animate-spin" />

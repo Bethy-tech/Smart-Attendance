@@ -35,7 +35,7 @@ describe("Auth validation schemas & role routing", () => {
 
   it("routes multi-context users safely according to active membership priority", () => {
     const pendingCtx: AuthSessionContext = {
-      supabaseConfigured: true,
+      databaseConfigured: true,
       user: {
         id: "u1",
         email: "student@aastustudent.edu.et",

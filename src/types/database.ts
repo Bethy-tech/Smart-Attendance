@@ -809,6 +809,10 @@ export type Database = {
     };
     Views: Record<string, never>;
     Functions: {
+      ensure_my_profile: {
+        Args: Record<string, never>;
+        Returns: Json;
+      };
       claim_institutional_onboarding: {
         Args: {
           p_institution_id: string;

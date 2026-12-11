@@ -176,7 +176,19 @@ create trigger trg_audit_logs_immutable
   before update or delete on public.attendance_audit_logs
   for each row execute function public.prevent_audit_log_mutation();
 
-revoke update, delete, truncate on public.attendance_audit_logs from anon, authenticated, service_role;
+revoke update, delete, truncate on public.attendance_audit_logs from public;
+
+-- Also strip Data API roles (they only exist once the Neon Data API is enabled).
+do $$
+declare
+  r text;
+begin
+  foreach r in array array['authenticated', 'anonymous'] loop
+    if exists (select 1 from pg_roles where rolname = r) then
+      execute format('revoke update, delete, truncate on public.attendance_audit_logs from %I', r);
+    end if;
+  end loop;
+end $$;
 
 -- Notifications
 create table if not exists public.user_notifications (
@@ -203,11 +215,5 @@ create table if not exists public.user_notifications (
 create index if not exists idx_notifications_user_unread on public.user_notifications (user_id, created_at desc)
   where read_at is null;
 
--- Enable Supabase Realtime safely for live session check-ins & notifications
-do $$ begin
-  alter publication supabase_realtime add table public.attendance_records;
-exception when duplicate_object then null; end $$;
-
-do $$ begin
-  alter publication supabase_realtime add table public.user_notifications;
-exception when duplicate_object then null; end $$;
+-- Live session updates: the app polls for new check-ins instead of using a
+-- Realtime publication, so no publication changes are required here.

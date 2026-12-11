@@ -9,7 +9,7 @@ import {
 } from "@/features/student/components/student-dashboard";
 import { calculateCourseAttendanceMetrics } from "@/lib/attendance/metrics";
 import { requireAuthenticatedContext } from "@/lib/auth/guards";
-import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { createServerClient } from "@/lib/neon/server";
 import type { AttendanceStatus } from "@/types/database";
 
 export const metadata: Metadata = {
@@ -18,9 +18,9 @@ export const metadata: Metadata = {
 
 export default async function StudentPage() {
   const ctx = await requireAuthenticatedContext();
-  const supabase = await createSupabaseServerClient();
+  const db = await createServerClient();
 
-  const { data: enrollmentRows } = await supabase
+  const { data: enrollmentRows } = await db
     .from("enrollments")
     .select("course_offering_id, institution_id")
     .eq("student_user_id", ctx.user.id)
@@ -35,7 +35,7 @@ export default async function StudentPage() {
     { data: correctionRows },
   ] = await Promise.all([
     offeringIds.length > 0
-      ? supabase
+      ? db
           .from("course_offerings")
           .select("id, course_id, academic_term_id, section_id, min_attendance_pct, institution_id")
           .in("id", offeringIds)
@@ -49,14 +49,14 @@ export default async function StudentPage() {
             institution_id: string;
           }[],
         }),
-    supabase
+    db
       .from("attendance_records")
       .select("id, session_id, status, method, recorded_at")
       .eq("user_id", ctx.user.id)
       .order("recorded_at", { ascending: false })
       .limit(100),
     offeringIds.length > 0
-      ? supabase
+      ? db
           .from("class_schedules")
           .select("course_offering_id, day_of_week, starts_at_time, ends_at_time, room_label")
           .in("course_offering_id", offeringIds)
@@ -69,7 +69,7 @@ export default async function StudentPage() {
             room_label: string;
           }[],
         }),
-    supabase
+    db
       .from("correction_requests")
       .select("id, session_id, requested_status, status, reason, review_note, created_at")
       .eq("student_user_id", ctx.user.id)
@@ -94,16 +94,16 @@ export default async function StudentPage() {
     { data: sessionRows },
   ] = await Promise.all([
     courseIds.length > 0
-      ? supabase.from("courses").select("id, code, title").in("id", courseIds)
+      ? db.from("courses").select("id, code, title").in("id", courseIds)
       : Promise.resolve({ data: [] as { id: string; code: string; title: string }[] }),
     termIds.length > 0
-      ? supabase.from("academic_terms").select("id, name").in("id", termIds)
+      ? db.from("academic_terms").select("id, name").in("id", termIds)
       : Promise.resolve({ data: [] as { id: string; name: string }[] }),
     sectionIds.length > 0
-      ? supabase.from("sections").select("id, name, year_of_study").in("id", sectionIds)
+      ? db.from("sections").select("id, name, year_of_study").in("id", sectionIds)
       : Promise.resolve({ data: [] as { id: string; name: string; year_of_study: number }[] }),
     sessionIds.length > 0
-      ? supabase
+      ? db
           .from("attendance_sessions")
           .select("id, title, course_offering_id, event_id")
           .in("id", sessionIds)

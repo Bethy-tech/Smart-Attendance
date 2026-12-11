@@ -13,7 +13,7 @@ import {
 } from "@/lib/analytics/insights";
 import { calculateCourseAttendanceMetrics } from "@/lib/attendance/metrics";
 import { requireRoleContext } from "@/lib/auth/guards";
-import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { createServerClient } from "@/lib/neon/server";
 import type { AttendanceStatus } from "@/types/database";
 
 export const metadata: Metadata = {
@@ -26,11 +26,11 @@ export default async function AnalyticsPage() {
     "department_admin",
     "lecturer",
   ]);
-  const supabase = await createSupabaseServerClient();
+  const db = await createServerClient();
 
   let institutionId = activeMembership?.institutionId;
   if (!institutionId && ctx.user.isSuperAdmin) {
-    const { data: firstInst } = await supabase
+    const { data: firstInst } = await db
       .from("institutions")
       .select("id")
       .limit(1)
@@ -55,18 +55,18 @@ export default async function AnalyticsPage() {
     { data: sessionRows },
     { data: recordRows },
   ] = await Promise.all([
-    supabase
+    db
       .from("course_offerings")
       .select("id, course_id, section_id, min_attendance_pct")
       .eq("institution_id", institutionId)
       .eq("status", "active"),
-    supabase.from("courses").select("id, code, title").eq("institution_id", institutionId),
-    supabase.from("sections").select("id, name, year_of_study").eq("institution_id", institutionId),
-    supabase
+    db.from("courses").select("id, code, title").eq("institution_id", institutionId),
+    db.from("sections").select("id, name, year_of_study").eq("institution_id", institutionId),
+    db
       .from("attendance_sessions")
       .select("id, title, course_offering_id, status")
       .eq("institution_id", institutionId),
-    supabase
+    db
       .from("attendance_records")
       .select("id, session_id, user_id, status, recorded_at, anomaly_flags, anomaly_resolution")
       .eq("institution_id", institutionId)
@@ -128,7 +128,7 @@ export default async function AnalyticsPage() {
 
   const { data: profiles } =
     neededUserIds.length > 0
-      ? await supabase.from("profiles").select("id, full_name").in("id", neededUserIds)
+      ? await db.from("profiles").select("id, full_name").in("id", neededUserIds)
       : { data: [] as { id: string; full_name: string }[] };
   const profileMap = new Map((profiles ?? []).map((p) => [p.id, p.full_name]));
 

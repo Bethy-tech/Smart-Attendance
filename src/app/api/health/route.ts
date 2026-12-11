@@ -1,17 +1,17 @@
 import { NextResponse } from "next/server";
 
-import { getPublicEnvStatus } from "@/lib/env";
+import { getEnvStatus } from "@/lib/env";
 
 export const dynamic = "force-dynamic";
 
 export async function GET() {
-  const envStatus = getPublicEnvStatus();
+  const envStatus = getEnvStatus();
 
   return NextResponse.json({
     ok: true,
     service: "smart-attendance",
     phase: "phase-0-foundation",
-    supabaseConfigured: envStatus.isSupabaseConfigured,
+    databaseConfigured: envStatus.isDatabaseConfigured,
     timestamp: new Date().toISOString(),
   });
 }
