@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 
 import { getAuthSessionContext } from "@/lib/auth/session";
-import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { createServerClient } from "@/lib/neon/server";
 import { formatZodError, type ActionResult } from "@/lib/validation/common";
 import { createEventSchema, createOrganizationSchema } from "@/lib/validation/events";
 
@@ -25,8 +25,8 @@ export async function createOrganizationAction(
   });
   if (!parsed.success) return formatZodError(parsed.error);
 
-  const supabase = await createSupabaseServerClient();
-  const { data: org, error } = await supabase
+  const db = await createServerClient();
+  const { data: org, error } = await db
     .from("organizations")
     .insert({
       institution_id: parsed.data.institutionId ?? null,
@@ -43,7 +43,7 @@ export async function createOrganizationAction(
     return { ok: false, code: "DB_ERROR", message: error?.message ?? "Failed to create organization." };
   }
 
-  await supabase.from("organization_memberships").upsert(
+  await db.from("organization_memberships").upsert(
     {
       organization_id: org.id,
       user_id: ctx.user.id,
@@ -61,8 +61,8 @@ export async function joinOrganizationAction(organizationId: string): Promise<vo
   const ctx = await getAuthSessionContext();
   if (!ctx.user) return;
 
-  const supabase = await createSupabaseServerClient();
-  await supabase.from("organization_memberships").upsert(
+  const db = await createServerClient();
+  await db.from("organization_memberships").upsert(
     {
       organization_id: organizationId,
       user_id: ctx.user.id,
@@ -113,8 +113,8 @@ export async function createEventAction(
   });
   if (!parsed.success) return formatZodError(parsed.error);
 
-  const supabase = await createSupabaseServerClient();
-  const { data: ev, error } = await supabase
+  const db = await createServerClient();
+  const { data: ev, error } = await db
     .from("events")
     .insert({
       institution_id: parsed.data.institutionId ?? null,
@@ -146,8 +146,8 @@ export async function toggleEventRegistrationAction(
   const ctx = await getAuthSessionContext();
   if (!ctx.user) return;
 
-  const supabase = await createSupabaseServerClient();
-  await supabase.from("event_registrations").upsert(
+  const db = await createServerClient();
+  await db.from("event_registrations").upsert(
     {
       event_id: eventId,
       user_id: ctx.user.id,

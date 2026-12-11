@@ -10,11 +10,11 @@ import { Label } from "@/components/ui/label";
 import { signInAction } from "@/features/auth/actions";
 
 interface LoginFormProps {
-  supabaseConfigured: boolean;
+  databaseConfigured: boolean;
   callbackError?: string | null;
 }
 
-export function LoginForm({ supabaseConfigured, callbackError }: LoginFormProps) {
+export function LoginForm({ databaseConfigured, callbackError }: LoginFormProps) {
   const [state, formAction, isPending] = useActionState(signInAction, null);
 
   return (
@@ -42,7 +42,7 @@ export function LoginForm({ supabaseConfigured, callbackError }: LoginFormProps)
           autoComplete="email"
           required
           placeholder="student@aastustudent.edu.et"
-          disabled={!supabaseConfigured || isPending}
+          disabled={!databaseConfigured || isPending}
         />
       </div>
 
@@ -63,11 +63,11 @@ export function LoginForm({ supabaseConfigured, callbackError }: LoginFormProps)
           autoComplete="current-password"
           required
           placeholder="••••••••"
-          disabled={!supabaseConfigured || isPending}
+          disabled={!databaseConfigured || isPending}
         />
       </div>
 
-      <Button type="submit" className="w-full" disabled={!supabaseConfigured || isPending}>
+      <Button type="submit" className="w-full" disabled={!databaseConfigured || isPending}>
         {isPending ? (
           <>
             <Loader2 className="size-4 animate-spin" />

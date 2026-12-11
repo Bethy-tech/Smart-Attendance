@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 
-import { getPublicEnvStatus } from "@/lib/env";
-import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { getEnvStatus } from "@/lib/env";
+import { createServerClient } from "@/lib/neon/server";
 import { manualAttendanceSchema } from "@/lib/validation/attendance";
 import { formatZodError, uuidSchema } from "@/lib/validation/common";
 
@@ -9,9 +9,9 @@ export async function POST(
   request: NextRequest,
   context: { params: Promise<{ sessionId: string }> },
 ) {
-  if (!getPublicEnvStatus().isSupabaseConfigured) {
+  if (!getEnvStatus().isDatabaseConfigured) {
     return NextResponse.json(
-      { ok: false, code: "SUPABASE_NOT_CONFIGURED", message: "Hosted Supabase is not configured." },
+      { ok: false, code: "DATABASE_NOT_CONFIGURED", message: "The database is not configured." },
       { status: 503 },
     );
   }
@@ -39,10 +39,10 @@ export async function POST(
     return NextResponse.json(formatZodError(parsed.error), { status: 400 });
   }
 
-  const supabase = await createSupabaseServerClient();
+  const db = await createServerClient();
   const {
     data: { user },
-  } = await supabase.auth.getUser();
+  } = await db.auth.getUser();
   if (!user) {
     return NextResponse.json(
       { ok: false, code: "UNAUTHENTICATED", message: "Authentication required." },
@@ -50,7 +50,7 @@ export async function POST(
     );
   }
 
-  const { data: recordId, error } = await supabase.rpc("mark_manual_attendance", {
+  const { data: recordId, error } = await db.rpc("mark_manual_attendance", {
     p_session_id: sessionId,
     p_student_user_id: parsed.data.studentUserId,
     p_status: parsed.data.status,

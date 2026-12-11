@@ -1,9 +1,39 @@
-import type { NextRequest } from "next/server";
+import { NextResponse, type NextRequest } from "next/server";
 
-import { updateSupabaseSession } from "@/lib/supabase/middleware";
+import { getEnvStatus } from "@/lib/env";
+import { getNeonAuth } from "@/lib/neon/auth";
 
+const PROTECTED_PREFIXES = [
+  "/super-admin",
+  "/institution",
+  "/department",
+  "/lecturer",
+  "/student",
+  "/events",
+  "/analytics",
+  "/notifications",
+  "/onboarding",
+  "/sessions",
+];
+
+/**
+ * Enforces authentication on protected routes. Neon Auth's middleware refreshes
+ * the session cookie and redirects anonymous visitors to /login.
+ */
 export async function proxy(request: NextRequest) {
-  return updateSupabaseSession(request);
+  if (!getEnvStatus().isDatabaseConfigured) {
+    return NextResponse.next();
+  }
+
+  const { pathname } = request.nextUrl;
+  const isProtected = PROTECTED_PREFIXES.some(
+    (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`),
+  );
+  if (!isProtected) {
+    return NextResponse.next();
+  }
+
+  return getNeonAuth().middleware({ loginUrl: "/login" })(request);
 }
 
 export const config = {

@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 
 import { assertApiRole, AuthorizationError } from "@/lib/auth/guards";
-import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { createServerClient } from "@/lib/neon/server";
 
 export async function resolveAnomalyAction(
   recordId: string,
@@ -15,9 +15,9 @@ export async function resolveAnomalyAction(
       "department_admin",
       "lecturer",
     ]);
-    const supabase = await createSupabaseServerClient();
+    const db = await createServerClient();
 
-    await supabase
+    await db
       .from("attendance_records")
       .update({
         anomaly_resolution: resolution,

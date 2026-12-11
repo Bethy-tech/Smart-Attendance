@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 
 import { assertApiRole, AuthorizationError } from "@/lib/auth/guards";
-import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { createServerClient } from "@/lib/neon/server";
 import {
   assignLecturerSchema,
   createClassScheduleSchema,
@@ -30,8 +30,8 @@ export async function createSectionAction(
     });
     if (!parsed.success) return formatZodError(parsed.error);
 
-    const supabase = await createSupabaseServerClient();
-    const { data, error } = await supabase
+    const db = await createServerClient();
+    const { data, error } = await db
       .from("sections")
       .insert({
         institution_id: parsed.data.institutionId,
@@ -74,8 +74,8 @@ export async function createCourseAction(
     });
     if (!parsed.success) return formatZodError(parsed.error);
 
-    const supabase = await createSupabaseServerClient();
-    const { data, error } = await supabase
+    const db = await createServerClient();
+    const { data, error } = await db
       .from("courses")
       .insert({
         institution_id: parsed.data.institutionId,
@@ -118,8 +118,8 @@ export async function createCourseOfferingAction(
     });
     if (!parsed.success) return formatZodError(parsed.error);
 
-    const supabase = await createSupabaseServerClient();
-    const { data, error } = await supabase
+    const db = await createServerClient();
+    const { data, error } = await db
       .from("course_offerings")
       .insert({
         institution_id: parsed.data.institutionId,
@@ -164,8 +164,8 @@ export async function addClassScheduleAction(
     });
     if (!parsed.success) return formatZodError(parsed.error);
 
-    const supabase = await createSupabaseServerClient();
-    const { data, error } = await supabase
+    const db = await createServerClient();
+    const { data, error } = await db
       .from("class_schedules")
       .insert({
         institution_id: parsed.data.institutionId,
@@ -208,8 +208,8 @@ export async function assignLecturerAction(
     });
     if (!parsed.success) return formatZodError(parsed.error);
 
-    const supabase = await createSupabaseServerClient();
-    const { data, error } = await supabase
+    const db = await createServerClient();
+    const { data, error } = await db
       .from("course_lecturers")
       .upsert(
         {
@@ -251,8 +251,8 @@ export async function enrollStudentAction(
     });
     if (!parsed.success) return formatZodError(parsed.error);
 
-    const supabase = await createSupabaseServerClient();
-    const { data, error } = await supabase
+    const db = await createServerClient();
+    const { data, error } = await db
       .from("enrollments")
       .upsert(
         {

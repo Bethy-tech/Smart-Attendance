@@ -9,7 +9,7 @@ import {
   type LecturerSessionItem,
 } from "@/features/lecturer/components/lecturer-dashboard";
 import { requireRoleContext } from "@/lib/auth/guards";
-import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { createServerClient } from "@/lib/neon/server";
 
 export const metadata: Metadata = {
   title: "Lecturer Dashboard",
@@ -21,16 +21,16 @@ export default async function LecturerPage() {
     "department_admin",
     "institution_admin",
   ]);
-  const supabase = await createSupabaseServerClient();
+  const db = await createServerClient();
 
-  let offeringsQuery = supabase
+  let offeringsQuery = db
     .from("course_offerings")
     .select("id, course_id, academic_term_id, section_id, institution_id")
     .eq("status", "active");
 
   // Lecturers see specifically assigned offerings unless acting as Super/Institution Admin
   if (!ctx.user.isSuperAdmin && activeMembership?.role === "lecturer") {
-    const { data: assigned } = await supabase
+    const { data: assigned } = await db
       .from("course_lecturers")
       .select("course_offering_id")
       .eq("lecturer_user_id", ctx.user.id);
@@ -64,23 +64,23 @@ export default async function LecturerPage() {
     { data: sessionRows },
   ] = await Promise.all([
     courseIds.length > 0
-      ? supabase.from("courses").select("id, code, title").in("id", courseIds)
+      ? db.from("courses").select("id, code, title").in("id", courseIds)
       : Promise.resolve({ data: [] as { id: string; code: string; title: string }[] }),
     termIds.length > 0
-      ? supabase.from("academic_terms").select("id, name").in("id", termIds)
+      ? db.from("academic_terms").select("id, name").in("id", termIds)
       : Promise.resolve({ data: [] as { id: string; name: string }[] }),
     sectionIds.length > 0
-      ? supabase.from("sections").select("id, name, year_of_study").in("id", sectionIds)
+      ? db.from("sections").select("id, name, year_of_study").in("id", sectionIds)
       : Promise.resolve({ data: [] as { id: string; name: string; year_of_study: number }[] }),
     offeringIds.length > 0
-      ? supabase
+      ? db
           .from("enrollments")
           .select("course_offering_id")
           .in("course_offering_id", offeringIds)
           .eq("status", "enrolled")
       : Promise.resolve({ data: [] as { course_offering_id: string }[] }),
     offeringIds.length > 0
-      ? supabase
+      ? db
           .from("class_schedules")
           .select("course_offering_id, day_of_week, starts_at_time, ends_at_time, room_label")
           .in("course_offering_id", offeringIds)
@@ -94,7 +94,7 @@ export default async function LecturerPage() {
           }[],
         }),
     offeringIds.length > 0
-      ? supabase
+      ? db
           .from("attendance_sessions")
           .select("id, title, course_offering_id, status, starts_at, closes_at")
           .in("course_offering_id", offeringIds)
@@ -142,19 +142,19 @@ export default async function LecturerPage() {
   const [{ data: recordRows }, { data: participantRows }, { data: correctionRows }] =
     await Promise.all([
       sessionIds.length > 0
-        ? supabase
+        ? db
             .from("attendance_records")
             .select("session_id, status")
             .in("session_id", sessionIds)
         : Promise.resolve({ data: [] as { session_id: string; status: string }[] }),
       sessionIds.length > 0
-        ? supabase
+        ? db
             .from("attendance_session_participants")
             .select("session_id")
             .in("session_id", sessionIds)
         : Promise.resolve({ data: [] as { session_id: string }[] }),
       sessionIds.length > 0
-        ? supabase
+        ? db
             .from("correction_requests")
             .select(
               "id, session_id, student_user_id, previous_status, requested_status, reason, evidence_note, created_at",
@@ -201,7 +201,7 @@ export default async function LecturerPage() {
   );
   const { data: studentProfiles } =
     corrStudentIds.length > 0
-      ? await supabase
+      ? await db
           .from("profiles")
           .select("id, full_name, email")
           .in("id", corrStudentIds)

@@ -2,17 +2,17 @@ import { NextResponse, type NextRequest } from "next/server";
 
 import { evaluateSoftAnomalies } from "@/lib/attendance/geofence";
 import { hashQrToken, parseQrPayload } from "@/lib/attendance/qr-token";
-import { getPublicEnvStatus } from "@/lib/env";
+import { getEnvStatus } from "@/lib/env";
 import { checkRateLimit } from "@/lib/security/rate-limit";
-import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { createServerClient } from "@/lib/neon/server";
 import { qrCheckInSchema } from "@/lib/validation/attendance";
 import { formatZodError } from "@/lib/validation/common";
 import type { Json } from "@/types/database";
 
 export async function POST(request: NextRequest) {
-  if (!getPublicEnvStatus().isSupabaseConfigured) {
+  if (!getEnvStatus().isDatabaseConfigured) {
     return NextResponse.json(
-      { ok: false, code: "SUPABASE_NOT_CONFIGURED", message: "Hosted Supabase is not configured." },
+      { ok: false, code: "DATABASE_NOT_CONFIGURED", message: "The database is not configured." },
       { status: 503 },
     );
   }
@@ -40,10 +40,10 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const supabase = await createSupabaseServerClient();
+  const db = await createServerClient();
   const {
     data: { user },
-  } = await supabase.auth.getUser();
+  } = await db.auth.getUser();
   if (!user) {
     return NextResponse.json(
       { ok: false, code: "UNAUTHENTICATED", message: "Sign in to record attendance." },
@@ -64,7 +64,7 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const { data: sessionMeta } = await supabase
+  const { data: sessionMeta } = await db
     .from("attendance_sessions")
     .select("id, closes_at, require_geofence, geofence_lat, geofence_lng, geofence_radius_meters")
     .eq("id", qr.sessionId)
@@ -87,7 +87,7 @@ export async function POST(request: NextRequest) {
     : [];
 
   const tokenHash = hashQrToken(qr.opaqueToken);
-  const { data, error } = await supabase.rpc("submit_qr_attendance", {
+  const { data, error } = await db.rpc("submit_qr_attendance", {
     p_session_id: qr.sessionId,
     p_token_hash: tokenHash,
     p_pin_code: parsed.data.pinCode ?? null,

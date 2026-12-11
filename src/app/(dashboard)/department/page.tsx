@@ -4,7 +4,7 @@ import type { Metadata } from "next";
 import { EmptyState } from "@/components/shared/empty-state";
 import { DepartmentConsole } from "@/features/academics/components/department-console";
 import { requireRoleContext } from "@/lib/auth/guards";
-import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { createServerClient } from "@/lib/neon/server";
 
 export const metadata: Metadata = {
   title: "Department & Courses",
@@ -15,11 +15,11 @@ export default async function DepartmentPage() {
     "institution_admin",
     "department_admin",
   ]);
-  const supabase = await createSupabaseServerClient();
+  const db = await createServerClient();
 
   let institutionId = activeMembership?.institutionId;
   if (!institutionId && ctx.user.isSuperAdmin) {
-    const { data: firstInst } = await supabase
+    const { data: firstInst } = await db
       .from("institutions")
       .select("id")
       .limit(1)
@@ -49,50 +49,50 @@ export default async function DepartmentPage() {
     { data: scheduleRows },
     { data: memberRows },
   ] = await Promise.all([
-    supabase
+    db
       .from("departments")
       .select("id, code, name")
       .eq("institution_id", institutionId)
       .order("code"),
-    supabase
+    db
       .from("academic_years")
       .select("id, name")
       .eq("institution_id", institutionId)
       .order("starts_on", { ascending: false }),
-    supabase
+    db
       .from("academic_terms")
       .select("id, name")
       .eq("institution_id", institutionId)
       .order("starts_on", { ascending: false }),
-    supabase
+    db
       .from("sections")
       .select("id, department_id, name, year_of_study, program_type")
       .eq("institution_id", institutionId)
       .order("year_of_study"),
-    supabase
+    db
       .from("courses")
       .select("id, department_id, code, title, credit_hours")
       .eq("institution_id", institutionId)
       .order("code"),
-    supabase
+    db
       .from("course_offerings")
       .select("id, department_id, course_id, academic_term_id, section_id")
       .eq("institution_id", institutionId)
       .order("created_at", { ascending: false }),
-    supabase
+    db
       .from("course_lecturers")
       .select("course_offering_id, lecturer_user_id")
       .eq("institution_id", institutionId),
-    supabase
+    db
       .from("enrollments")
       .select("course_offering_id, status")
       .eq("institution_id", institutionId)
       .eq("status", "enrolled"),
-    supabase
+    db
       .from("class_schedules")
       .select("course_offering_id, day_of_week, starts_at_time, ends_at_time, room_label")
       .eq("institution_id", institutionId),
-    supabase
+    db
       .from("institution_memberships")
       .select("user_id, role, institutional_id_number")
       .eq("institution_id", institutionId)
@@ -102,7 +102,7 @@ export default async function DepartmentPage() {
   const memberIds = Array.from(new Set((memberRows ?? []).map((m) => m.user_id)));
   const { data: profiles } =
     memberIds.length > 0
-      ? await supabase.from("profiles").select("id, full_name, email").in("id", memberIds)
+      ? await db.from("profiles").select("id, full_name, email").in("id", memberIds)
       : { data: [] as { id: string; full_name: string; email: string }[] };
 
   const profileMap = new Map((profiles ?? []).map((p) => [p.id, p]));

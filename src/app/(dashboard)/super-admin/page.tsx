@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 
 import { SuperAdminConsole } from "@/features/institutions/components/super-admin-console";
 import { requireSuperAdminContext } from "@/lib/auth/guards";
-import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { createServerClient } from "@/lib/neon/server";
 
 export const metadata: Metadata = {
   title: "Super Admin",
@@ -10,16 +10,16 @@ export const metadata: Metadata = {
 
 export default async function SuperAdminPage() {
   await requireSuperAdminContext();
-  const supabase = await createSupabaseServerClient();
+  const db = await createServerClient();
 
   const [{ data: instRows }, { count: totalProfiles }, { count: totalSessions }] =
     await Promise.all([
-      supabase
+      db
         .from("institutions")
         .select("id, name, short_name, slug, city, country, status, allowed_email_domains, created_at")
         .order("created_at", { ascending: false }),
-      supabase.from("profiles").select("id", { count: "exact", head: true }),
-      supabase.from("attendance_sessions").select("id", { count: "exact", head: true }),
+      db.from("profiles").select("id", { count: "exact", head: true }),
+      db.from("attendance_sessions").select("id", { count: "exact", head: true }),
     ]);
 
   return (

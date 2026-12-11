@@ -16,7 +16,7 @@ security definer
 set search_path = public
 as $$
 declare
-  v_user_id uuid := auth.uid();
+  v_user_id uuid := public.app_uid();
   v_user_email text;
   v_roster_entry public.institutional_roster_entries%rowtype;
   v_membership_id uuid;
@@ -126,7 +126,7 @@ security definer
 set search_path = public
 as $$
 declare
-  v_actor uuid := auth.uid();
+  v_actor uuid := public.app_uid();
   v_inst_id uuid;
   v_org_id uuid;
   v_eligibility text;
@@ -275,7 +275,7 @@ security definer
 set search_path = public
 as $$
 declare
-  v_actor uuid := auth.uid();
+  v_actor uuid := public.app_uid();
   v_rotated_at timestamptz := timezone('utc', now());
   v_status text;
 begin
@@ -316,7 +316,7 @@ security definer
 set search_path = public
 as $$
 declare
-  v_user_id uuid := auth.uid();
+  v_user_id uuid := public.app_uid();
   v_session public.attendance_sessions%rowtype;
   v_secrets public.attendance_session_secrets%rowtype;
   v_grace_seconds integer;
@@ -489,7 +489,7 @@ security definer
 set search_path = public
 as $$
 declare
-  v_actor uuid := auth.uid();
+  v_actor uuid := public.app_uid();
   v_session public.attendance_sessions%rowtype;
   v_absent_count integer := 0;
 begin
@@ -572,7 +572,7 @@ security definer
 set search_path = public
 as $$
 declare
-  v_actor uuid := auth.uid();
+  v_actor uuid := public.app_uid();
   v_session public.attendance_sessions%rowtype;
   v_prev_status public.attendance_status;
   v_record_id uuid;
@@ -653,7 +653,7 @@ security definer
 set search_path = public
 as $$
 declare
-  v_actor uuid := auth.uid();
+  v_actor uuid := public.app_uid();
   v_req public.correction_requests%rowtype;
   v_target_status public.attendance_status;
 begin
@@ -750,7 +750,7 @@ security definer
 set search_path = public
 as $$
 declare
-  v_user_id uuid := auth.uid();
+  v_user_id uuid := public.app_uid();
   v_record public.attendance_records%rowtype;
   v_request_id uuid;
 begin

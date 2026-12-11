@@ -5,8 +5,9 @@ import { redirect } from "next/navigation";
 
 import { getAuthSessionContext } from "@/lib/auth/session";
 import { resolveDefaultHomePath } from "@/lib/auth/guards";
-import { getPublicEnvStatus } from "@/lib/env";
-import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { getEnvStatus } from "@/lib/env";
+import { getNeonAuth } from "@/lib/neon/auth";
+import { createServerClient, getCurrentUser } from "@/lib/neon/server";
 import {
   forgotPasswordSchema,
   onboardingClaimSchema,
@@ -20,12 +21,12 @@ export async function signInAction(
   _prevState: ActionResult<{ redirectTo: string }> | null,
   formData: FormData,
 ): Promise<ActionResult<{ redirectTo: string }>> {
-  const env = getPublicEnvStatus();
-  if (!env.isSupabaseConfigured) {
+  const env = getEnvStatus();
+  if (!env.isDatabaseConfigured) {
     return {
       ok: false,
-      code: "SUPABASE_NOT_CONFIGURED",
-      message: "Hosted Supabase keys are not configured in .env.local yet.",
+      code: "DATABASE_NOT_CONFIGURED",
+      message: "Neon Auth and Data API settings are not configured in .env.local yet.",
     };
   }
 
@@ -38,8 +39,7 @@ export async function signInAction(
     return formatZodError(parsed.error);
   }
 
-  const supabase = await createSupabaseServerClient();
-  const { error } = await supabase.auth.signInWithPassword({
+  const { error } = await getNeonAuth().signIn.email({
     email: parsed.data.email.toLowerCase(),
     password: parsed.data.password,
   });
@@ -48,7 +48,7 @@ export async function signInAction(
     return {
       ok: false,
       code: "AUTH_ERROR",
-      message: error.message,
+      message: error.message ?? "Something went wrong. Please try again.",
     };
   }
 
@@ -62,12 +62,12 @@ export async function signUpAction(
   _prevState: ActionResult<{ requiresEmailVerification: boolean; email: string }> | null,
   formData: FormData,
 ): Promise<ActionResult<{ requiresEmailVerification: boolean; email: string }>> {
-  const env = getPublicEnvStatus();
-  if (!env.isSupabaseConfigured) {
+  const env = getEnvStatus();
+  if (!env.isDatabaseConfigured) {
     return {
       ok: false,
-      code: "SUPABASE_NOT_CONFIGURED",
-      message: "Hosted Supabase keys are not configured in .env.local yet.",
+      code: "DATABASE_NOT_CONFIGURED",
+      message: "Neon Auth and Data API settings are not configured in .env.local yet.",
     };
   }
 
@@ -82,29 +82,25 @@ export async function signUpAction(
     return formatZodError(parsed.error);
   }
 
-  const supabase = await createSupabaseServerClient();
   const normalizedEmail = parsed.data.email.toLowerCase();
 
-  const { data, error } = await supabase.auth.signUp({
+  const { error } = await getNeonAuth().signUp.email({
     email: normalizedEmail,
     password: parsed.data.password,
-    options: {
-      emailRedirectTo: `${env.appUrl}/auth/callback?next=/onboarding`,
-      data: {
-        full_name: parsed.data.fullName,
-      },
-    },
+    name: parsed.data.fullName,
   });
 
   if (error) {
     return {
       ok: false,
       code: "SIGNUP_ERROR",
-      message: error.message,
+      message: error.message ?? "Something went wrong. Please try again.",
     };
   }
 
-  if (data.session) {
+  // If email verification is off, Neon Auth signs the user in immediately.
+  const signedInUser = await getCurrentUser();
+  if (signedInUser) {
     revalidatePath("/", "layout");
     redirect("/onboarding");
   }
@@ -122,12 +118,12 @@ export async function forgotPasswordAction(
   _prevState: ActionResult<{ sentTo: string }> | null,
   formData: FormData,
 ): Promise<ActionResult<{ sentTo: string }>> {
-  const env = getPublicEnvStatus();
-  if (!env.isSupabaseConfigured) {
+  const env = getEnvStatus();
+  if (!env.isDatabaseConfigured) {
     return {
       ok: false,
-      code: "SUPABASE_NOT_CONFIGURED",
-      message: "Hosted Supabase keys are not configured in .env.local yet.",
+      code: "DATABASE_NOT_CONFIGURED",
+      message: "Neon Auth and Data API settings are not configured in .env.local yet.",
     };
   }
 
@@ -139,17 +135,17 @@ export async function forgotPasswordAction(
     return formatZodError(parsed.error);
   }
 
-  const supabase = await createSupabaseServerClient();
   const email = parsed.data.email.toLowerCase();
-  const { error } = await supabase.auth.resetPasswordForEmail(email, {
-    redirectTo: `${env.appUrl}/auth/callback?next=/reset-password`,
+  const { error } = await getNeonAuth().requestPasswordReset({
+    email,
+    redirectTo: `${env.appUrl}/reset-password`,
   });
 
   if (error) {
     return {
       ok: false,
       code: "RESET_ERROR",
-      message: error.message,
+      message: error.message ?? "Something went wrong. Please try again.",
     };
   }
 
@@ -163,12 +159,12 @@ export async function resetPasswordAction(
   _prevState: ActionResult<{ updated: boolean }> | null,
   formData: FormData,
 ): Promise<ActionResult<{ updated: boolean }>> {
-  const env = getPublicEnvStatus();
-  if (!env.isSupabaseConfigured) {
+  const env = getEnvStatus();
+  if (!env.isDatabaseConfigured) {
     return {
       ok: false,
-      code: "SUPABASE_NOT_CONFIGURED",
-      message: "Hosted Supabase keys are not configured in .env.local yet.",
+      code: "DATABASE_NOT_CONFIGURED",
+      message: "Neon Auth and Data API settings are not configured in .env.local yet.",
     };
   }
 
@@ -181,16 +177,26 @@ export async function resetPasswordAction(
     return formatZodError(parsed.error);
   }
 
-  const supabase = await createSupabaseServerClient();
-  const { error } = await supabase.auth.updateUser({
-    password: parsed.data.password,
+  // The reset link in the email carries a one-time token; the page passes it along.
+  const token = formData.get("token");
+  if (typeof token !== "string" || token.length === 0) {
+    return {
+      ok: false,
+      code: "UPDATE_PASSWORD_ERROR",
+      message: "This reset link is missing or has expired. Please request a new one.",
+    };
+  }
+
+  const { error } = await getNeonAuth().resetPassword({
+    newPassword: parsed.data.password,
+    token,
   });
 
   if (error) {
     return {
       ok: false,
       code: "UPDATE_PASSWORD_ERROR",
-      message: error.message,
+      message: error.message ?? "Something went wrong. Please try again.",
     };
   }
 
@@ -205,12 +211,12 @@ export async function submitOnboardingAction(
   _prevState: ActionResult<{ status: string; verificationMethod: string | null }> | null,
   formData: FormData,
 ): Promise<ActionResult<{ status: string; verificationMethod: string | null }>> {
-  const env = getPublicEnvStatus();
-  if (!env.isSupabaseConfigured) {
+  const env = getEnvStatus();
+  if (!env.isDatabaseConfigured) {
     return {
       ok: false,
-      code: "SUPABASE_NOT_CONFIGURED",
-      message: "Hosted Supabase keys are not configured in .env.local yet.",
+      code: "DATABASE_NOT_CONFIGURED",
+      message: "Neon Auth and Data API settings are not configured in .env.local yet.",
     };
   }
 
@@ -226,10 +232,10 @@ export async function submitOnboardingAction(
     return formatZodError(parsed.error);
   }
 
-  const supabase = await createSupabaseServerClient();
+  const db = await createServerClient();
   const {
     data: { user },
-  } = await supabase.auth.getUser();
+  } = await db.auth.getUser();
 
   if (!user) {
     return {
@@ -239,7 +245,7 @@ export async function submitOnboardingAction(
     };
   }
 
-  const { data, error } = await supabase.rpc("claim_institutional_onboarding", {
+  const { data, error } = await db.rpc("claim_institutional_onboarding", {
     p_institution_id: parsed.data.institutionId,
     p_institutional_id_number: parsed.data.institutionalIdNumber,
     p_intended_role: parsed.data.intendedRole,
@@ -251,7 +257,7 @@ export async function submitOnboardingAction(
     return {
       ok: false,
       code: "ONBOARDING_ERROR",
-      message: error.message,
+      message: error.message ?? "Something went wrong. Please try again.",
     };
   }
 
@@ -278,10 +284,9 @@ export async function submitOnboardingAction(
 }
 
 export async function signOutAction(): Promise<void> {
-  const env = getPublicEnvStatus();
-  if (env.isSupabaseConfigured) {
-    const supabase = await createSupabaseServerClient();
-    await supabase.auth.signOut();
+  const env = getEnvStatus();
+  if (env.isDatabaseConfigured) {
+    await getNeonAuth().signOut();
   }
   revalidatePath("/", "layout");
   redirect("/login");

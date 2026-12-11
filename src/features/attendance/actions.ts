@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 
-import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { createServerClient } from "@/lib/neon/server";
 import { reviewCorrectionSchema, submitCorrectionSchema } from "@/lib/validation/attendance";
 import { formatZodError, type ActionResult } from "@/lib/validation/common";
 
@@ -19,8 +19,8 @@ export async function submitCorrectionRequestAction(
 
   if (!parsed.success) return formatZodError(parsed.error);
 
-  const supabase = await createSupabaseServerClient();
-  const { data: requestId, error } = await supabase.rpc("submit_correction_request", {
+  const db = await createServerClient();
+  const { data: requestId, error } = await db.rpc("submit_correction_request", {
     p_attendance_record_id: parsed.data.attendanceRecordId,
     p_requested_status: parsed.data.requestedStatus,
     p_reason: parsed.data.reason,
@@ -52,8 +52,8 @@ export async function reviewCorrectionRequestAction(
 
   if (!parsed.success) return formatZodError(parsed.error);
 
-  const supabase = await createSupabaseServerClient();
-  const { data, error } = await supabase.rpc("review_correction_request", {
+  const db = await createServerClient();
+  const { data, error } = await db.rpc("review_correction_request", {
     p_request_id: parsed.data.requestId,
     p_decision: parsed.data.decision,
     p_review_note: parsed.data.reviewNote ?? null,
@@ -75,8 +75,8 @@ export async function reviewCorrectionRequestAction(
 }
 
 export async function markNotificationReadAction(notificationId: string): Promise<void> {
-  const supabase = await createSupabaseServerClient();
-  await supabase
+  const db = await createServerClient();
+  await db
     .from("user_notifications")
     .update({ read_at: new Date().toISOString() })
     .eq("id", notificationId);
@@ -85,13 +85,13 @@ export async function markNotificationReadAction(notificationId: string): Promis
 }
 
 export async function markAllNotificationsReadAction(): Promise<void> {
-  const supabase = await createSupabaseServerClient();
+  const db = await createServerClient();
   const {
     data: { user },
-  } = await supabase.auth.getUser();
+  } = await db.auth.getUser();
   if (!user) return;
 
-  await supabase
+  await db
     .from("user_notifications")
     .update({ read_at: new Date().toISOString() })
     .eq("user_id", user.id)
