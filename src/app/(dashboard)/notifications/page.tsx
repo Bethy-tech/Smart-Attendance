@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 
 import { NotificationsView } from "@/features/notifications/components/notifications-view";
 import { requireAuthenticatedContext } from "@/lib/auth/guards";
-import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { createServerClient } from "@/lib/neon/server";
 
 export const metadata: Metadata = {
   title: "Notifications",
@@ -10,9 +10,9 @@ export const metadata: Metadata = {
 
 export default async function NotificationsPage() {
   const ctx = await requireAuthenticatedContext();
-  const supabase = await createSupabaseServerClient();
+  const db = await createServerClient();
 
-  const { data: rows } = await supabase
+  const { data: rows } = await db
     .from("user_notifications")
     .select("id, category, title, body, action_url, read_at, created_at")
     .eq("user_id", ctx.user.id)

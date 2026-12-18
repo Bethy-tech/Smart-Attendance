@@ -3,7 +3,7 @@
 -- ============================================================================
 
 -- Security-definer authorization helpers prevent recursive RLS evaluation.
-create or replace function public.is_super_admin(p_user_id uuid default auth.uid())
+create or replace function public.is_super_admin(p_user_id uuid default public.app_uid())
 returns boolean
 language sql
 stable
@@ -19,7 +19,7 @@ $$;
 create or replace function public.has_institution_role(
   p_institution_id uuid,
   p_roles public.institution_role[],
-  p_user_id uuid default auth.uid()
+  p_user_id uuid default public.app_uid()
 )
 returns boolean
 language sql
@@ -38,7 +38,7 @@ $$;
 
 create or replace function public.is_institution_member(
   p_institution_id uuid,
-  p_user_id uuid default auth.uid()
+  p_user_id uuid default public.app_uid()
 )
 returns boolean
 language sql
@@ -56,7 +56,7 @@ $$;
 
 create or replace function public.is_department_admin(
   p_department_id uuid,
-  p_user_id uuid default auth.uid()
+  p_user_id uuid default public.app_uid()
 )
 returns boolean
 language sql
@@ -74,7 +74,7 @@ $$;
 
 create or replace function public.is_offering_lecturer(
   p_offering_id uuid,
-  p_user_id uuid default auth.uid()
+  p_user_id uuid default public.app_uid()
 )
 returns boolean
 language sql
@@ -91,7 +91,7 @@ $$;
 
 create or replace function public.is_offering_student(
   p_offering_id uuid,
-  p_user_id uuid default auth.uid()
+  p_user_id uuid default public.app_uid()
 )
 returns boolean
 language sql
@@ -109,7 +109,7 @@ $$;
 
 create or replace function public.is_organization_organizer(
   p_org_id uuid,
-  p_user_id uuid default auth.uid()
+  p_user_id uuid default public.app_uid()
 )
 returns boolean
 language sql
@@ -128,7 +128,7 @@ $$;
 
 create or replace function public.can_manage_session(
   p_session_id uuid,
-  p_user_id uuid default auth.uid()
+  p_user_id uuid default public.app_uid()
 )
 returns boolean
 language sql
@@ -184,12 +184,12 @@ drop policy if exists profiles_select on public.profiles;
 create policy profiles_select on public.profiles
   for select to authenticated
   using (
-    id = auth.uid()
+    id = public.app_uid()
     or public.is_super_admin()
     or exists (
       select 1 from public.institution_memberships m1
       join public.institution_memberships m2 on m1.institution_id = m2.institution_id
-      where m1.user_id = auth.uid() and m1.status = 'active'
+      where m1.user_id = public.app_uid() and m1.status = 'active'
         and m2.user_id = profiles.id
     )
   );
@@ -197,8 +197,8 @@ create policy profiles_select on public.profiles
 drop policy if exists profiles_update_self on public.profiles;
 create policy profiles_update_self on public.profiles
   for update to authenticated
-  using (id = auth.uid())
-  with check (id = auth.uid() and is_super_admin = public.is_super_admin(auth.uid()));
+  using (id = public.app_uid())
+  with check (id = public.app_uid() and is_super_admin = public.is_super_admin(public.app_uid()));
 
 -- Institutions policies (Authenticated users can list active institutions for onboarding)
 drop policy if exists institutions_select on public.institutions;
@@ -235,7 +235,7 @@ drop policy if exists inst_memberships_select on public.institution_memberships;
 create policy inst_memberships_select on public.institution_memberships
   for select to authenticated
   using (
-    user_id = auth.uid()
+    user_id = public.app_uid()
     or public.is_super_admin()
     or public.has_institution_role(institution_id, array['institution_admin', 'department_admin']::public.institution_role[])
   );
@@ -244,7 +244,7 @@ drop policy if exists inst_memberships_insert_pending on public.institution_memb
 create policy inst_memberships_insert_pending on public.institution_memberships
   for insert to authenticated
   with check (
-    (user_id = auth.uid() and status = 'pending_verification')
+    (user_id = public.app_uid() and status = 'pending_verification')
     or public.is_super_admin()
     or public.has_institution_role(institution_id, array['institution_admin']::public.institution_role[])
   );
@@ -260,7 +260,7 @@ drop policy if exists dept_assignments_select on public.department_assignments;
 create policy dept_assignments_select on public.department_assignments
   for select to authenticated
   using (
-    user_id = auth.uid()
+    user_id = public.app_uid()
     or public.is_super_admin()
     or public.has_institution_role(institution_id, array['institution_admin']::public.institution_role[])
     or public.is_department_admin(department_id)
@@ -431,7 +431,7 @@ drop policy if exists enrollments_select on public.enrollments;
 create policy enrollments_select on public.enrollments
   for select to authenticated
   using (
-    student_user_id = auth.uid()
+    student_user_id = public.app_uid()
     or public.is_super_admin()
     or public.has_institution_role(institution_id, array['institution_admin']::public.institution_role[])
     or public.is_offering_lecturer(course_offering_id)
@@ -472,25 +472,25 @@ create policy organizations_write on public.organizations
   for all to authenticated
   using (
     public.is_super_admin()
-    or created_by = auth.uid()
+    or created_by = public.app_uid()
     or public.is_organization_organizer(id)
     or (institution_id is not null and public.has_institution_role(institution_id, array['institution_admin', 'event_organizer']::public.institution_role[]))
   )
   with check (
     public.is_super_admin()
-    or created_by = auth.uid()
+    or created_by = public.app_uid()
     or (institution_id is not null and public.has_institution_role(institution_id, array['institution_admin', 'event_organizer']::public.institution_role[]))
   );
 
 drop policy if exists org_memberships_select on public.organization_memberships;
 create policy org_memberships_select on public.organization_memberships
   for select to authenticated
-  using (user_id = auth.uid() or public.is_super_admin() or public.is_organization_organizer(organization_id));
+  using (user_id = public.app_uid() or public.is_super_admin() or public.is_organization_organizer(organization_id));
 
 drop policy if exists org_memberships_join_self on public.organization_memberships;
 create policy org_memberships_join_self on public.organization_memberships
   for insert to authenticated
-  with check ((user_id = auth.uid() and role = 'member') or public.is_super_admin() or public.is_organization_organizer(organization_id));
+  with check ((user_id = public.app_uid() and role = 'member') or public.is_super_admin() or public.is_organization_organizer(organization_id));
 
 drop policy if exists org_memberships_manage on public.organization_memberships;
 create policy org_memberships_manage on public.organization_memberships
@@ -503,7 +503,7 @@ create policy events_select on public.events
   for select to authenticated
   using (
     status = 'published'
-    or created_by = auth.uid()
+    or created_by = public.app_uid()
     or public.is_super_admin()
     or (organization_id is not null and public.is_organization_organizer(organization_id))
     or (institution_id is not null and public.has_institution_role(institution_id, array['institution_admin', 'event_organizer']::public.institution_role[]))
@@ -513,13 +513,13 @@ drop policy if exists events_write on public.events;
 create policy events_write on public.events
   for all to authenticated
   using (
-    created_by = auth.uid()
+    created_by = public.app_uid()
     or public.is_super_admin()
     or (organization_id is not null and public.is_organization_organizer(organization_id))
     or (institution_id is not null and public.has_institution_role(institution_id, array['institution_admin', 'event_organizer']::public.institution_role[]))
   )
   with check (
-    created_by = auth.uid()
+    created_by = public.app_uid()
     or public.is_super_admin()
     or (organization_id is not null and public.is_organization_organizer(organization_id))
     or (institution_id is not null and public.has_institution_role(institution_id, array['institution_admin', 'event_organizer']::public.institution_role[]))
@@ -529,24 +529,24 @@ drop policy if exists event_regs_select on public.event_registrations;
 create policy event_regs_select on public.event_registrations
   for select to authenticated
   using (
-    user_id = auth.uid()
+    user_id = public.app_uid()
     or public.is_super_admin()
     or exists (
       select 1 from public.events ev
-      where ev.id = event_id and (ev.created_by = auth.uid() or (ev.organization_id is not null and public.is_organization_organizer(ev.organization_id)))
+      where ev.id = event_id and (ev.created_by = public.app_uid() or (ev.organization_id is not null and public.is_organization_organizer(ev.organization_id)))
     )
   );
 
 drop policy if exists event_regs_self on public.event_registrations;
 create policy event_regs_self on public.event_registrations
   for insert to authenticated
-  with check (user_id = auth.uid());
+  with check (user_id = public.app_uid());
 
 drop policy if exists event_regs_update_self on public.event_registrations;
 create policy event_regs_update_self on public.event_registrations
   for update to authenticated
-  using (user_id = auth.uid())
-  with check (user_id = auth.uid());
+  using (user_id = public.app_uid())
+  with check (user_id = public.app_uid());
 
 -- Attendance Sessions & Isolated Secrets
 drop policy if exists sessions_select on public.attendance_sessions;
@@ -557,7 +557,7 @@ create policy sessions_select on public.attendance_sessions
     or (course_offering_id is not null and public.is_offering_student(course_offering_id))
     or exists (
       select 1 from public.attendance_session_participants sp
-      where sp.session_id = id and sp.user_id = auth.uid()
+      where sp.session_id = id and sp.user_id = public.app_uid()
     )
     or (
       event_id is not null and exists (
@@ -573,7 +573,7 @@ create policy sessions_manage on public.attendance_sessions
   using (public.can_manage_session(id))
   with check (
     public.is_super_admin()
-    or opened_by = auth.uid()
+    or opened_by = public.app_uid()
   );
 
 drop policy if exists session_secrets_manager_only on public.attendance_session_secrets;
@@ -585,12 +585,12 @@ create policy session_secrets_manager_only on public.attendance_session_secrets
 drop policy if exists session_participants_select on public.attendance_session_participants;
 create policy session_participants_select on public.attendance_session_participants
   for select to authenticated
-  using (user_id = auth.uid() or public.can_manage_session(session_id));
+  using (user_id = public.app_uid() or public.can_manage_session(session_id));
 
 drop policy if exists records_select on public.attendance_records;
 create policy records_select on public.attendance_records
   for select to authenticated
-  using (user_id = auth.uid() or public.can_manage_session(session_id));
+  using (user_id = public.app_uid() or public.can_manage_session(session_id));
 
 drop policy if exists records_manage on public.attendance_records;
 create policy records_manage on public.attendance_records
@@ -602,12 +602,12 @@ create policy records_manage on public.attendance_records
 drop policy if exists corrections_select on public.correction_requests;
 create policy corrections_select on public.correction_requests
   for select to authenticated
-  using (student_user_id = auth.uid() or public.can_manage_session(session_id));
+  using (student_user_id = public.app_uid() or public.can_manage_session(session_id));
 
 drop policy if exists corrections_insert_student on public.correction_requests;
 create policy corrections_insert_student on public.correction_requests
   for insert to authenticated
-  with check (student_user_id = auth.uid() and status = 'pending');
+  with check (student_user_id = public.app_uid() and status = 'pending');
 
 drop policy if exists corrections_update_reviewer on public.correction_requests;
 create policy corrections_update_reviewer on public.correction_requests
@@ -626,7 +626,7 @@ create policy audit_logs_select on public.attendance_audit_logs
     or (
       attendance_record_id is not null and exists (
         select 1 from public.attendance_records ar
-        where ar.id = attendance_audit_logs.attendance_record_id and ar.user_id = auth.uid()
+        where ar.id = attendance_audit_logs.attendance_record_id and ar.user_id = public.app_uid()
       )
     )
   );
@@ -635,10 +635,10 @@ create policy audit_logs_select on public.attendance_audit_logs
 drop policy if exists notifications_select_self on public.user_notifications;
 create policy notifications_select_self on public.user_notifications
   for select to authenticated
-  using (user_id = auth.uid());
+  using (user_id = public.app_uid());
 
 drop policy if exists notifications_update_self on public.user_notifications;
 create policy notifications_update_self on public.user_notifications
   for update to authenticated
-  using (user_id = auth.uid())
-  with check (user_id = auth.uid());
+  using (user_id = public.app_uid())
+  with check (user_id = public.app_uid());

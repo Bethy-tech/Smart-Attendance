@@ -1,20 +1,21 @@
 import { z } from "zod";
 
-const publicEnvSchema = z.object({
-  NEXT_PUBLIC_APP_URL: z.string().url().optional(),
-  NEXT_PUBLIC_SUPABASE_URL: z.string().url(),
-  NEXT_PUBLIC_SUPABASE_ANON_KEY: z.string().min(20),
+/**
+ * Environment configuration for the Neon stack:
+ *   - Neon Auth (managed Better Auth)  -> NEON_AUTH_BASE_URL + NEON_AUTH_COOKIE_SECRET
+ *   - Neon Data API (PostgREST + RLS)  -> NEON_DATA_API_URL
+ * All of these are server-only. Nothing secret is ever sent to the browser.
+ */
+const neonEnvSchema = z.object({
+  NEON_AUTH_BASE_URL: z.string().url(),
+  NEON_AUTH_COOKIE_SECRET: z.string().min(32),
+  NEON_DATA_API_URL: z.string().url(),
 });
 
-const serverEnvSchema = z.object({
-  SUPABASE_SERVICE_ROLE_KEY: z.string().min(20),
-  ATTENDANCE_TOKEN_SECRET: z.string().min(32).optional(),
-});
-
-export interface PublicEnvStatus {
-  isSupabaseConfigured: boolean;
+export interface EnvStatus {
+  isDatabaseConfigured: boolean;
   appUrl: string;
-  missingPublicKeys: string[];
+  missingKeys: string[];
 }
 
 export class ConfigurationError extends Error {
@@ -32,87 +33,66 @@ function isPlaceholder(value: string | undefined): boolean {
   const trimmed = value.trim();
   return (
     trimmed.length === 0 ||
-    trimmed.includes("your-project-ref") ||
-    trimmed.includes("your-supabase-") ||
+    trimmed.includes("your-project") ||
+    trimmed.includes("your-neon-") ||
     trimmed.includes("replace-with-")
   );
 }
 
+const REQUIRED_KEYS = ["NEON_AUTH_BASE_URL", "NEON_AUTH_COOKIE_SECRET", "NEON_DATA_API_URL"] as const;
+
 /**
- * Reports public configuration readiness without throwing during static builds
- * or pre-provisioning Phase 0 checks.
+ * Reports configuration readiness without throwing, so static builds and
+ * pre-provisioning checks keep working. Server-side only: the Neon variables
+ * are not exposed to the browser.
  */
-export function getPublicEnvStatus(): PublicEnvStatus {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+export function getEnvStatus(): EnvStatus {
   const appUrl = process.env.NEXT_PUBLIC_APP_URL;
+  const missingKeys = REQUIRED_KEYS.filter((key) => isPlaceholder(process.env[key])) as string[];
 
-  const missingPublicKeys: string[] = [];
-  if (isPlaceholder(url)) missingPublicKeys.push("NEXT_PUBLIC_SUPABASE_URL");
-  if (isPlaceholder(anonKey)) missingPublicKeys.push("NEXT_PUBLIC_SUPABASE_ANON_KEY");
-
-  const parsed = publicEnvSchema.safeParse({
-    NEXT_PUBLIC_APP_URL: isPlaceholder(appUrl) ? undefined : appUrl,
-    NEXT_PUBLIC_SUPABASE_URL: url,
-    NEXT_PUBLIC_SUPABASE_ANON_KEY: anonKey,
+  const parsed = neonEnvSchema.safeParse({
+    NEON_AUTH_BASE_URL: process.env.NEON_AUTH_BASE_URL,
+    NEON_AUTH_COOKIE_SECRET: process.env.NEON_AUTH_COOKIE_SECRET,
+    NEON_DATA_API_URL: process.env.NEON_DATA_API_URL,
   });
 
   return {
-    isSupabaseConfigured: missingPublicKeys.length === 0 && parsed.success,
-    appUrl: parsed.success && parsed.data.NEXT_PUBLIC_APP_URL ? parsed.data.NEXT_PUBLIC_APP_URL : "http://localhost:3000",
-    missingPublicKeys,
+    isDatabaseConfigured: missingKeys.length === 0 && parsed.success,
+    appUrl: !isPlaceholder(appUrl) && z.string().url().safeParse(appUrl).success ? (appUrl as string) : "http://localhost:3000",
+    missingKeys,
   };
 }
 
 /**
- * Returns validated public Supabase credentials or throws an actionable ConfigurationError.
+ * Returns validated Neon credentials or throws an actionable ConfigurationError.
+ * Throws immediately if invoked in a browser context.
  */
-export function requirePublicSupabaseEnv(): { url: string; anonKey: string } {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-
-  const status = getPublicEnvStatus();
-  if (!status.isSupabaseConfigured || !url || !anonKey) {
-    throw new ConfigurationError(
-      `Supabase public environment variables are not configured (${status.missingPublicKeys.join(", ")}). Copy .env.example to .env.local and add your hosted Supabase keys.`,
-      status.missingPublicKeys,
-    );
-  }
-
-  return { url, anonKey };
-}
-
-/**
- * Returns validated server-only credentials. Throws immediately if invoked in a browser context.
- */
-export function requireServerAdminEnv(): {
-  url: string;
-  serviceRoleKey: string;
-  attendanceTokenSecret: string | undefined;
+export function requireNeonEnv(): {
+  authBaseUrl: string;
+  cookieSecret: string;
+  dataApiUrl: string;
 } {
   if (typeof window !== "undefined") {
     throw new Error("Security violation: server-only environment credentials cannot be accessed in the browser.");
   }
 
-  const { url } = requirePublicSupabaseEnv();
-  const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
-  const attendanceTokenSecret = process.env.ATTENDANCE_TOKEN_SECRET;
-
-  const parsed = serverEnvSchema.safeParse({
-    SUPABASE_SERVICE_ROLE_KEY: isPlaceholder(serviceRoleKey) ? "" : serviceRoleKey,
-    ATTENDANCE_TOKEN_SECRET: isPlaceholder(attendanceTokenSecret) ? undefined : attendanceTokenSecret,
-  });
-
-  if (!parsed.success) {
+  const status = getEnvStatus();
+  if (!status.isDatabaseConfigured) {
     throw new ConfigurationError(
-      "SUPABASE_SERVICE_ROLE_KEY is missing or invalid in server environment variables.",
-      ["SUPABASE_SERVICE_ROLE_KEY"],
+      `Neon environment variables are not configured (${status.missingKeys.join(", ") || "invalid values"}). Copy .env.example to .env.local and add your Neon Auth and Data API values.`,
+      status.missingKeys,
     );
   }
 
   return {
-    url,
-    serviceRoleKey: parsed.data.SUPABASE_SERVICE_ROLE_KEY,
-    attendanceTokenSecret: parsed.data.ATTENDANCE_TOKEN_SECRET,
+    authBaseUrl: process.env.NEON_AUTH_BASE_URL as string,
+    cookieSecret: process.env.NEON_AUTH_COOKIE_SECRET as string,
+    dataApiUrl: process.env.NEON_DATA_API_URL as string,
   };
+}
+
+/** Server-only secret used to derive attendance QR tokens (32+ chars). Optional. */
+export function getAttendanceTokenSecret(): string | undefined {
+  const value = process.env.ATTENDANCE_TOKEN_SECRET;
+  return isPlaceholder(value) || (value as string).length < 32 ? undefined : value;
 }

@@ -25,7 +25,7 @@ import {
 } from "@/components/ui/card";
 import { resolveDefaultHomePath } from "@/lib/auth/guards";
 import { getAuthSessionContext } from "@/lib/auth/session";
-import { getPublicEnvStatus } from "@/lib/env";
+import { getEnvStatus } from "@/lib/env";
 
 const MODULES_BUILT = [
   {
@@ -66,7 +66,7 @@ const MODULES_BUILT = [
 ] as const;
 
 export default async function HomePage() {
-  const envStatus = getPublicEnvStatus();
+  const envStatus = getEnvStatus();
   const authContext = await getAuthSessionContext();
   const homeHref = authContext.user ? resolveDefaultHomePath(authContext) : "/login";
 
@@ -76,8 +76,8 @@ export default async function HomePage() {
       <section className="flex flex-col justify-between gap-4 border-b border-border pb-6 sm:flex-row sm:items-end">
         <div className="space-y-2">
           <div className="flex flex-wrap items-center gap-2">
-            <Badge variant={envStatus.isSupabaseConfigured ? "present" : "default"}>
-              {envStatus.isSupabaseConfigured ? "Supabase Connected" : "Ready for Supabase Keys"}
+            <Badge variant={envStatus.isDatabaseConfigured ? "present" : "default"}>
+              {envStatus.isDatabaseConfigured ? "Neon Connected" : "Ready for Neon Settings"}
             </Badge>
             <span className="font-mono text-xs text-muted-foreground">
               AASTU Pilot · Multi-Tenant SaaS
@@ -115,23 +115,23 @@ export default async function HomePage() {
           <Card className="h-full">
             <CardHeader>
               <div className="flex items-center justify-between gap-2">
-                <CardTitle>Hosted Supabase Connection Status</CardTitle>
-                <Badge variant={envStatus.isSupabaseConfigured ? "present" : "warning"}>
-                  {envStatus.isSupabaseConfigured ? "Connected" : "Awaiting .env.local"}
+                <CardTitle>Neon Connection Status</CardTitle>
+                <Badge variant={envStatus.isDatabaseConfigured ? "present" : "warning"}>
+                  {envStatus.isDatabaseConfigured ? "Connected" : "Awaiting .env.local"}
                 </Badge>
               </div>
               <CardDescription>
-                Live server validation of hosted PostgreSQL, Auth, and Realtime configuration.
+                Live server validation of the Neon PostgreSQL, Auth, and Data API configuration.
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-3">
-              {envStatus.isSupabaseConfigured ? (
+              {envStatus.isDatabaseConfigured ? (
                 <div className="flex items-start gap-2.5 rounded-md border border-present-border bg-present-soft p-3 text-xs text-present">
                   <CheckCircle2 className="mt-0.5 size-4 shrink-0" />
                   <div>
-                    <p className="font-medium">Hosted Supabase credentials configured.</p>
+                    <p className="font-medium">Neon credentials configured.</p>
                     <p className="mt-0.5 text-secondary-foreground">
-                      Authentication, RLS-isolated queries, and Realtime subscriptions are active.
+                      Authentication and RLS-isolated queries are active; live rosters refresh by polling.
                     </p>
                   </div>
                 </div>
@@ -139,12 +139,12 @@ export default async function HomePage() {
                 <div className="flex items-start gap-2.5 rounded-md border border-warning-border bg-warning-soft p-3 text-xs text-warning">
                   <ShieldAlert className="mt-0.5 size-4 shrink-0" />
                   <div>
-                    <p className="font-medium">Connect your hosted Supabase project</p>
+                    <p className="font-medium">Connect your Neon project</p>
                     <p className="mt-0.5 text-secondary-foreground">
                       Copy <code className="font-mono text-foreground">.env.example</code> to{" "}
                       <code className="font-mono text-foreground">.env.local</code>, add your
-                      Supabase URL/keys, and run SQL migrations{" "}
-                      <code className="font-mono text-foreground">0001–0005</code> in the Supabase
+                      Neon Auth and Data API values, and run SQL migrations{" "}
+                      <code className="font-mono text-foreground">0001–0006</code> in the Neon
                       SQL Editor.
                     </p>
                   </div>
@@ -153,17 +153,25 @@ export default async function HomePage() {
 
               <div className="space-y-1.5 rounded-md border border-border bg-muted/50 p-3 font-mono text-xs">
                 <div className="flex items-center justify-between">
-                  <span className="text-secondary-foreground">NEXT_PUBLIC_SUPABASE_URL</span>
+                  <span className="text-secondary-foreground">NEON_AUTH_BASE_URL</span>
                   <span>
-                    {envStatus.missingPublicKeys.includes("NEXT_PUBLIC_SUPABASE_URL")
+                    {envStatus.missingKeys.includes("NEON_AUTH_BASE_URL")
                       ? "missing"
                       : "configured"}
                   </span>
                 </div>
                 <div className="flex items-center justify-between">
-                  <span className="text-secondary-foreground">NEXT_PUBLIC_SUPABASE_ANON_KEY</span>
+                  <span className="text-secondary-foreground">NEON_AUTH_COOKIE_SECRET</span>
                   <span>
-                    {envStatus.missingPublicKeys.includes("NEXT_PUBLIC_SUPABASE_ANON_KEY")
+                    {envStatus.missingKeys.includes("NEON_AUTH_COOKIE_SECRET")
+                      ? "missing"
+                      : "configured"}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between">
+                  <span className="text-secondary-foreground">NEON_DATA_API_URL</span>
+                  <span>
+                    {envStatus.missingKeys.includes("NEON_DATA_API_URL")
                       ? "missing"
                       : "configured"}
                   </span>

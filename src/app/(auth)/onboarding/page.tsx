@@ -4,7 +4,7 @@ import Link from "next/link";
 import { AuthCardShell } from "@/features/auth/components/auth-card-shell";
 import { OnboardingForm } from "@/features/auth/components/onboarding-form";
 import { requireAuthenticatedContext, resolveDefaultHomePath } from "@/lib/auth/guards";
-import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { createServerClient } from "@/lib/neon/server";
 
 export const metadata: Metadata = {
   title: "Institutional Verification",
@@ -12,15 +12,15 @@ export const metadata: Metadata = {
 
 export default async function OnboardingPage() {
   const ctx = await requireAuthenticatedContext();
-  const supabase = await createSupabaseServerClient();
+  const db = await createServerClient();
 
   const [{ data: institutions }, { data: departments }] = await Promise.all([
-    supabase
+    db
       .from("institutions")
       .select("id, name, short_name")
       .eq("status", "active")
       .order("name", { ascending: true }),
-    supabase
+    db
       .from("departments")
       .select("id, institution_id, code, name")
       .order("name", { ascending: true }),
@@ -33,7 +33,7 @@ export default async function OnboardingPage() {
     <AuthCardShell
       title="Institutional Verification"
       description={`Signed in as ${ctx.user.email}. Match your institutional ID or request manual verification.`}
-      supabaseConfigured={ctx.supabaseConfigured}
+      databaseConfigured={ctx.databaseConfigured}
       footer={
         hasActiveAccess ? (
           <Link href={activePath} className="font-medium text-primary hover:underline">

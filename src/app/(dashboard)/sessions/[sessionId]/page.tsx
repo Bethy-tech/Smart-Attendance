@@ -9,7 +9,7 @@ import {
 } from "@/features/attendance/components/live-session-console";
 import type { AttendanceStatusValue } from "@/components/shared/status-badge";
 import { requireAuthenticatedContext } from "@/lib/auth/guards";
-import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { createServerClient } from "@/lib/neon/server";
 
 export const metadata: Metadata = {
   title: "Live Attendance Session",
@@ -22,9 +22,9 @@ export default async function LiveSessionPage({
 }) {
   await requireAuthenticatedContext();
   const { sessionId } = await params;
-  const supabase = await createSupabaseServerClient();
+  const db = await createServerClient();
 
-  const { data: sessionRow } = await supabase
+  const { data: sessionRow } = await db
     .from("attendance_sessions")
     .select(
       "id, title, status, starts_at, closes_at, closed_at, qr_rotation_seconds, require_pin, require_geofence, course_offering_id, event_id, institution_id",
@@ -43,7 +43,7 @@ export default async function LiveSessionPage({
   }
 
   // Only authorized managers can read attendance_session_secrets under RLS
-  const { data: secretsRow } = await supabase
+  const { data: secretsRow } = await db
     .from("attendance_session_secrets")
     .select("room_pin_code")
     .eq("session_id", sessionId)
@@ -64,15 +64,15 @@ export default async function LiveSessionPage({
     { data: recordRows },
     { data: auditRows },
   ] = await Promise.all([
-    supabase
+    db
       .from("attendance_session_participants")
       .select("user_id, eligibility_source")
       .eq("session_id", sessionId),
-    supabase
+    db
       .from("attendance_records")
       .select("user_id, status, method, recorded_at, manual_reason, anomaly_flags")
       .eq("session_id", sessionId),
-    supabase
+    db
       .from("attendance_audit_logs")
       .select("id, action, actor_user_id, previous_status, new_status, reason, created_at")
       .eq("session_id", sessionId)
@@ -90,10 +90,10 @@ export default async function LiveSessionPage({
 
   const [{ data: profiles }, { data: memberships }] = await Promise.all([
     userIds.length > 0
-      ? supabase.from("profiles").select("id, full_name, email").in("id", userIds)
+      ? db.from("profiles").select("id, full_name, email").in("id", userIds)
       : Promise.resolve({ data: [] as { id: string; full_name: string; email: string }[] }),
     userIds.length > 0 && sessionRow.institution_id
-      ? supabase
+      ? db
           .from("institution_memberships")
           .select("user_id, institutional_id_number")
           .eq("institution_id", sessionRow.institution_id)

@@ -9,7 +9,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 interface AuthCardShellProps {
   title: string;
   description: string;
-  supabaseConfigured: boolean;
+  databaseConfigured: boolean;
   children: ReactNode;
   footer?: ReactNode;
 }
@@ -17,7 +17,7 @@ interface AuthCardShellProps {
 export function AuthCardShell({
   title,
   description,
-  supabaseConfigured,
+  databaseConfigured,
   children,
   footer,
 }: AuthCardShellProps) {
@@ -39,16 +39,17 @@ export function AuthCardShell({
           <CardDescription>{description}</CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
-          {!supabaseConfigured ? (
+          {!databaseConfigured ? (
             <div className="flex items-start gap-2.5 rounded-md border border-warning-border bg-warning-soft p-3 text-xs text-warning">
               <ShieldAlert className="mt-0.5 size-4 shrink-0" />
               <div className="space-y-1">
-                <p className="font-medium">Hosted Supabase credentials required</p>
+                <p className="font-medium">Neon settings required</p>
                 <p className="text-secondary-foreground">
-                  Add <code className="font-mono text-foreground">NEXT_PUBLIC_SUPABASE_URL</code> and{" "}
-                  <code className="font-mono text-foreground">NEXT_PUBLIC_SUPABASE_ANON_KEY</code> to{" "}
+                  Add <code className="font-mono text-foreground">NEON_AUTH_BASE_URL</code>,{" "}
+                  <code className="font-mono text-foreground">NEON_DATA_API_URL</code> and{" "}
+                  <code className="font-mono text-foreground">NEON_AUTH_COOKIE_SECRET</code> to{" "}
                   <code className="font-mono text-foreground">.env.local</code> and apply migrations{" "}
-                  <code className="font-mono text-foreground">0001–0005</code> to activate live login.
+                  <code className="font-mono text-foreground">0001–0006</code> to activate live login.
                 </p>
               </div>
             </div>

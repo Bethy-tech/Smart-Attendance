@@ -2,7 +2,8 @@
 
 import { AlertCircle, CheckCircle2, KeyRound, Loader2 } from "lucide-react";
 import Link from "next/link";
-import { useActionState } from "react";
+import { useSearchParams } from "next/navigation";
+import { Suspense, useActionState } from "react";
 
 import { AuthCardShell } from "@/features/auth/components/auth-card-shell";
 import { resetPasswordAction } from "@/features/auth/actions";
@@ -10,14 +11,15 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
-export default function ResetPasswordPage() {
+function ResetPasswordForm() {
+  const token = useSearchParams().get("token") ?? "";
   const [state, formAction, isPending] = useActionState(resetPasswordAction, null);
 
   return (
     <AuthCardShell
       title="Set a new password"
       description="Choose a strong password for your institutional account."
-      supabaseConfigured={true}
+      databaseConfigured={true}
       footer={
         <Link href="/login" className="font-medium text-primary hover:underline">
           Continue to sign in
@@ -36,6 +38,7 @@ export default function ResetPasswordPage() {
         </div>
       ) : (
         <form action={formAction} className="space-y-4">
+          <input type="hidden" name="token" value={token} />
           {state && !state.ok ? (
             <div className="flex items-start gap-2 rounded-md border border-absent-border bg-absent-soft p-3 text-xs text-absent">
               <AlertCircle className="mt-0.5 size-4 shrink-0" />
@@ -81,5 +84,13 @@ export default function ResetPasswordPage() {
         </form>
       )}
     </AuthCardShell>
+  );
+}
+
+export default function ResetPasswordPage() {
+  return (
+    <Suspense fallback={null}>
+      <ResetPasswordForm />
+    </Suspense>
   );
 }

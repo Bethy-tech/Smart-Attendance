@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 
 import { assertApiRole, AuthorizationError } from "@/lib/auth/guards";
 import { getAuthSessionContext } from "@/lib/auth/session";
-import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { createServerClient } from "@/lib/neon/server";
 import {
   createAcademicTermSchema,
   createAcademicYearSchema,
@@ -41,8 +41,8 @@ export async function createInstitutionAction(
     .map((d) => d.trim().toLowerCase())
     .filter(Boolean);
 
-  const supabase = await createSupabaseServerClient();
-  const { data, error } = await supabase
+  const db = await createServerClient();
+  const { data, error } = await db
     .from("institutions")
     .insert({
       name: parsed.data.name,
@@ -101,8 +101,8 @@ export async function updateInstitutionPolicyAction(
       .map((d) => d.trim().toLowerCase())
       .filter(Boolean);
 
-    const supabase = await createSupabaseServerClient();
-    const { error } = await supabase
+    const db = await createServerClient();
+    const { error } = await db
       .from("institutions")
       .update({
         allowed_email_domains: domains,
@@ -140,8 +140,8 @@ export async function createDepartmentAction(
     });
     if (!parsed.success) return formatZodError(parsed.error);
 
-    const supabase = await createSupabaseServerClient();
-    const { data, error } = await supabase
+    const db = await createServerClient();
+    const { data, error } = await db
       .from("departments")
       .insert({
         institution_id: parsed.data.institutionId,
@@ -182,15 +182,15 @@ export async function createAcademicYearAction(
     });
     if (!parsed.success) return formatZodError(parsed.error);
 
-    const supabase = await createSupabaseServerClient();
+    const db = await createServerClient();
     if (parsed.data.isCurrent) {
-      await supabase
+      await db
         .from("academic_years")
         .update({ is_current: false })
         .eq("institution_id", parsed.data.institutionId);
     }
 
-    const { data, error } = await supabase
+    const { data, error } = await db
       .from("academic_years")
       .insert({
         institution_id: parsed.data.institutionId,
@@ -234,15 +234,15 @@ export async function createAcademicTermAction(
     });
     if (!parsed.success) return formatZodError(parsed.error);
 
-    const supabase = await createSupabaseServerClient();
+    const db = await createServerClient();
     if (parsed.data.isCurrent) {
-      await supabase
+      await db
         .from("academic_terms")
         .update({ is_current: false })
         .eq("institution_id", parsed.data.institutionId);
     }
 
-    const { data, error } = await supabase
+    const { data, error } = await db
       .from("academic_terms")
       .insert({
         institution_id: parsed.data.institutionId,
@@ -297,8 +297,8 @@ export async function uploadRosterCsvAction(
       return { ok: false, code: "CSV_EMPTY", message: "No valid roster rows found." };
     }
 
-    const supabase = await createSupabaseServerClient();
-    const { data: deptRows } = await supabase
+    const db = await createServerClient();
+    const { data: deptRows } = await db
       .from("departments")
       .select("id, code")
       .eq("institution_id", institutionId);
@@ -317,7 +317,7 @@ export async function uploadRosterCsvAction(
       imported_by: ctx.user?.id ?? null,
     }));
 
-    const { error } = await supabase
+    const { error } = await db
       .from("institutional_roster_entries")
       .upsert(inserts, {
         onConflict: "institution_id,institutional_id_number",
@@ -352,8 +352,8 @@ export async function reviewMembershipRequestAction(
     });
     if (!parsed.success) return formatZodError(parsed.error);
 
-    const supabase = await createSupabaseServerClient();
-    const { data: membership, error: fetchErr } = await supabase
+    const db = await createServerClient();
+    const { data: membership, error: fetchErr } = await db
       .from("institution_memberships")
       .select("id, institution_id, user_id, department_id, role")
       .eq("id", parsed.data.membershipId)
@@ -365,7 +365,7 @@ export async function reviewMembershipRequestAction(
 
     const finalDeptId = parsed.data.departmentId || membership.department_id;
 
-    const { error: updErr } = await supabase
+    const { error: updErr } = await db
       .from("institution_memberships")
       .update({
         status: parsed.data.decision,
@@ -388,7 +388,7 @@ export async function reviewMembershipRequestAction(
         membership.role === "lecturer" ||
         membership.role === "student")
     ) {
-      await supabase.from("department_assignments").upsert(
+      await db.from("department_assignments").upsert(
         {
           institution_id: membership.institution_id,
           department_id: finalDeptId,

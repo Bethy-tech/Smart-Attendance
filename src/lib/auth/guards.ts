@@ -57,7 +57,7 @@ export async function requireAuthenticatedContext(): Promise<
   AuthSessionContext & { user: NonNullable<AuthSessionContext["user"]> }
 > {
   const ctx = await getAuthSessionContext();
-  if (!ctx.supabaseConfigured) {
+  if (!ctx.databaseConfigured) {
     redirect("/");
   }
   if (!ctx.user) {
@@ -109,7 +109,7 @@ export async function requireRoleContext(allowedRoles: InstitutionRole[]): Promi
  */
 export async function assertApiRole(allowedRoles: InstitutionRole[]) {
   const ctx = await getAuthSessionContext();
-  if (!ctx.supabaseConfigured) {
+  if (!ctx.databaseConfigured) {
     throw new AuthorizationError("Supabase is not configured.", 503);
   }
   if (!ctx.user) {

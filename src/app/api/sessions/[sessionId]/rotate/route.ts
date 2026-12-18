@@ -6,17 +6,17 @@ import {
   generateOpaqueQrToken,
   hashQrToken,
 } from "@/lib/attendance/qr-token";
-import { getPublicEnvStatus } from "@/lib/env";
-import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { getEnvStatus } from "@/lib/env";
+import { createServerClient } from "@/lib/neon/server";
 import { uuidSchema } from "@/lib/validation/common";
 
 export async function POST(
   _request: NextRequest,
   context: { params: Promise<{ sessionId: string }> },
 ) {
-  if (!getPublicEnvStatus().isSupabaseConfigured) {
+  if (!getEnvStatus().isDatabaseConfigured) {
     return NextResponse.json(
-      { ok: false, code: "SUPABASE_NOT_CONFIGURED", message: "Hosted Supabase is not configured." },
+      { ok: false, code: "DATABASE_NOT_CONFIGURED", message: "The database is not configured." },
       { status: 503 },
     );
   }
@@ -29,10 +29,10 @@ export async function POST(
     );
   }
 
-  const supabase = await createSupabaseServerClient();
+  const db = await createServerClient();
   const {
     data: { user },
-  } = await supabase.auth.getUser();
+  } = await db.auth.getUser();
   if (!user) {
     return NextResponse.json(
       { ok: false, code: "UNAUTHENTICATED", message: "Authentication required." },
@@ -43,7 +43,7 @@ export async function POST(
   const opaqueToken = generateOpaqueQrToken();
   const tokenHash = hashQrToken(opaqueToken);
 
-  const { data: rotatedAt, error } = await supabase.rpc("rotate_session_qr_token", {
+  const { data: rotatedAt, error } = await db.rpc("rotate_session_qr_token", {
     p_session_id: sessionId,
     p_new_token_hash: tokenHash,
   });

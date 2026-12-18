@@ -6,7 +6,7 @@ import {
   type OrganizationListItem,
 } from "@/features/events/components/events-console";
 import { requireAuthenticatedContext } from "@/lib/auth/guards";
-import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { createServerClient } from "@/lib/neon/server";
 
 export const metadata: Metadata = {
   title: "Events & Clubs",
@@ -14,7 +14,7 @@ export const metadata: Metadata = {
 
 export default async function EventsPage() {
   const ctx = await requireAuthenticatedContext();
-  const supabase = await createSupabaseServerClient();
+  const db = await createServerClient();
 
   const [
     { data: eventRows },
@@ -23,23 +23,23 @@ export default async function EventsPage() {
     { data: regRows },
     { data: activeSessions },
   ] = await Promise.all([
-    supabase
+    db
       .from("events")
       .select(
         "id, title, description, venue, starts_at, ends_at, eligibility_mode, organization_id, created_by, status",
       )
       .order("starts_at", { ascending: false })
       .limit(50),
-    supabase.from("organizations").select("id, name, slug, kind, description").order("name"),
-    supabase
+    db.from("organizations").select("id, name, slug, kind, description").order("name"),
+    db
       .from("organization_memberships")
       .select("organization_id, role, status")
       .eq("user_id", ctx.user.id),
-    supabase
+    db
       .from("event_registrations")
       .select("event_id, user_id, status")
       .eq("status", "registered"),
-    supabase
+    db
       .from("attendance_sessions")
       .select("id, event_id")
       .eq("status", "open")

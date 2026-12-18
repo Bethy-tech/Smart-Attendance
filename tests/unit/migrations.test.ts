@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 
-const MIGRATIONS_DIR = path.resolve(process.cwd(), "supabase", "migrations");
+const MIGRATIONS_DIR = path.resolve(process.cwd(), "db", "migrations");
 
 describe("PostgreSQL Migration Integrity", () => {
   it("enables RLS on every application table", () => {

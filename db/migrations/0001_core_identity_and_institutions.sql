@@ -1,8 +1,64 @@
 -- ============================================================================
 -- Migration 0001: Core Identity, Multi-Tenant Institutions, Roles & Onboarding
+-- (Neon edition: Neon Postgres + Neon Data API + Managed Better Auth)
+--
+-- PREREQUISITE: in the Neon Console enable  Postgres database > Data API  with
+-- "Managed Better Auth" BEFORE running this file. That creates the `auth`
+-- schema (auth.user_id()), the `authenticated` / `anonymous` roles and the
+-- `neon_auth."user"` table this migration plugs into.
 -- ============================================================================
 
 create extension if not exists "pgcrypto";
+
+-- API roles used by the Neon Data API. Neon creates them when the Data API is
+-- enabled; these guarded statements only matter if they are missing.
+do $$ begin
+  create role authenticated nologin;
+exception
+  when duplicate_object then null;
+  when insufficient_privilege then
+    raise notice 'Could not create role "authenticated". Enable the Neon Data API first.';
+end $$;
+
+do $$ begin
+  create role anonymous nologin;
+exception
+  when duplicate_object then null;
+  when insufficient_privilege then
+    raise notice 'Could not create role "anonymous". Enable the Neon Data API first.';
+end $$;
+
+-- Current user id, used by every RLS policy and RPC (replaces Supabase auth.uid()).
+--   1. Neon Data API request  -> user id from the verified JWT (auth.user_id())
+--   2. Direct server (pg) connection -> per-transaction setting, e.g.
+--        select set_config('app.user_id', '<uuid>', true);
+create or replace function public.app_uid()
+returns uuid
+language plpgsql
+stable
+as $$
+declare
+  v_raw text;
+begin
+  if to_regprocedure('auth.user_id()') is not null then
+    execute 'select auth.user_id()' into v_raw;
+  end if;
+
+  if v_raw is null or v_raw = '' then
+    v_raw := nullif(current_setting('app.user_id', true), '');
+  end if;
+
+  if v_raw is null then
+    return null;
+  end if;
+
+  begin
+    return v_raw::uuid;
+  exception when invalid_text_representation then
+    return null;
+  end;
+end;
+$$;
 
 -- Enums
 do $$ begin
@@ -47,9 +103,11 @@ begin
 end;
 $$;
 
--- Profiles (1:1 with auth.users)
+-- Profiles (1:1 with Neon Auth users: neon_auth."user".id).
+-- No foreign key: neon_auth is managed by Neon, so the link is kept by the
+-- trigger below and by public.ensure_my_profile().
 create table if not exists public.profiles (
-  id uuid primary key references auth.users(id) on delete cascade,
+  id uuid primary key,
   email text not null,
   full_name text not null,
   avatar_url text,
@@ -173,19 +231,22 @@ create index if not exists idx_roster_email on public.institutional_roster_entri
 create unique index if not exists uq_roster_inst_lower_email_role on public.institutional_roster_entries (institution_id, lower(email), intended_role);
 create index if not exists idx_roster_unclaimed on public.institutional_roster_entries (institution_id) where claimed_by_user_id is null;
 
--- Auto-create profile row when auth.users record is created
+-- Auto-create profile row when a Neon Auth user is created
 create or replace function public.handle_new_auth_user()
 returns trigger
 language plpgsql
 security definer
 set search_path = public
 as $$
+declare
+  v_row jsonb := to_jsonb(new);
+  v_email text := coalesce(v_row ->> 'email', '');
 begin
   insert into public.profiles (id, email, full_name)
   values (
-    new.id,
-    coalesce(new.email, ''),
-    coalesce(nullif(trim(new.raw_user_meta_data ->> 'full_name'), ''), split_part(coalesce(new.email, 'User'), '@', 1))
+    (v_row ->> 'id')::uuid,
+    v_email,
+    coalesce(nullif(trim(v_row ->> 'name'), ''), split_part(coalesce(nullif(v_email, ''), 'User'), '@', 1))
   )
   on conflict (id) do update
     set email = excluded.email;
@@ -193,7 +254,63 @@ begin
 end;
 $$;
 
-drop trigger if exists on_auth_user_created on auth.users;
-create trigger on_auth_user_created
-  after insert on auth.users
-  for each row execute function public.handle_new_auth_user();
+-- Attach the trigger when Neon Auth's user table is present and we may use it.
+do $$ begin
+  if to_regclass('neon_auth."user"') is null then
+    raise notice 'neon_auth."user" not found: enable Managed Better Auth, then re-run this block.';
+  else
+    execute 'drop trigger if exists on_auth_user_created on neon_auth."user"';
+    execute 'create trigger on_auth_user_created after insert on neon_auth."user" for each row execute function public.handle_new_auth_user()';
+  end if;
+exception when insufficient_privilege then
+  raise notice 'No permission to add a trigger on neon_auth."user"; profiles will be created by public.ensure_my_profile() on first sign-in.';
+end $$;
+
+-- Fallback / self-healing: the app calls this right after sign-in. It creates the
+-- caller's profile row from neon_auth."user" if the trigger did not (or could not).
+create or replace function public.ensure_my_profile()
+returns public.profiles
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_uid uuid := public.app_uid();
+  v_profile public.profiles;
+  v_user jsonb;
+  v_email text;
+begin
+  if v_uid is null then
+    raise exception 'Authentication required' using errcode = '28000';
+  end if;
+
+  select * into v_profile from public.profiles where id = v_uid;
+  if found then
+    return v_profile;
+  end if;
+
+  if to_regclass('neon_auth."user"') is null then
+    raise exception 'neon_auth."user" not found; enable Managed Better Auth in the Neon Console';
+  end if;
+
+  execute 'select to_jsonb(u) from neon_auth."user" u where u.id::text = $1'
+    into v_user using v_uid::text;
+
+  if v_user is null then
+    raise exception 'No Neon Auth user found for the current session';
+  end if;
+
+  v_email := coalesce(v_user ->> 'email', '');
+
+  insert into public.profiles (id, email, full_name)
+  values (
+    v_uid,
+    v_email,
+    coalesce(nullif(trim(v_user ->> 'name'), ''), split_part(coalesce(nullif(v_email, ''), 'User'), '@', 1))
+  )
+  on conflict (id) do update set email = excluded.email
+  returning * into v_profile;
+
+  return v_profile;
+end;
+$$;

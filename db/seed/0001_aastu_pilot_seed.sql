@@ -1,6 +1,6 @@
 -- ============================================================================
 -- Seed 0001: Idempotent AASTU Pilot Structural Setup (No fake attendance data)
--- Run manually on hosted Supabase SQL Editor after applying migrations 0001-0005.
+-- Run manually in the Neon SQL Editor after applying migrations 0001-0006.
 -- ============================================================================
 
 with inst as (

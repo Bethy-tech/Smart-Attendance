@@ -27,7 +27,7 @@ export default async function LoginPage({
     <AuthCardShell
       title="Sign in to Smart Attendance"
       description="Access your institutional courses, live QR attendance sessions, or club events."
-      supabaseConfigured={ctx.supabaseConfigured}
+      databaseConfigured={ctx.databaseConfigured}
       footer={
         <span>
           New to your institution?{" "}
@@ -38,7 +38,7 @@ export default async function LoginPage({
       }
     >
       <LoginForm
-        supabaseConfigured={ctx.supabaseConfigured}
+        databaseConfigured={ctx.databaseConfigured}
         callbackError={params.error ?? null}
       />
     </AuthCardShell>

@@ -49,8 +49,6 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { createSupabaseBrowserClient } from "@/lib/supabase/client";
-import { getPublicEnvStatus } from "@/lib/env";
 
 export interface SessionParticipantRow {
   userId: string;
@@ -180,56 +178,58 @@ export function LiveSessionConsole({
     };
   }, [performTokenRotation, sessionStatus]);
 
-  // Supabase Realtime subscription for live attendance roster updates
+  // Live roster updates: poll the records endpoint every few seconds while the
+  // session is open.
   useEffect(() => {
-    if (!getPublicEnvStatus().isSupabaseConfigured) return;
+    if (sessionStatus !== "open") return;
 
-    const supabase = createSupabaseBrowserClient();
-    const channel = supabase
-      .channel(`session-records-${session.id}`)
-      .on(
-        "postgres_changes",
-        {
-          event: "*",
-          schema: "public",
-          table: "attendance_records",
-          filter: `session_id=eq.${session.id}`,
-        },
-        (payload) => {
-          const row = payload.new as {
-            user_id?: string;
-            status?: AttendanceStatusValue;
-            method?: string;
-            recorded_at?: string;
-            manual_reason?: string | null;
-            anomaly_flags?: { code: string; detail: string }[];
-          };
-          if (!row.user_id || !row.status) return;
-
-          setParticipants((prev) => {
-            const exists = prev.some((p) => p.userId === row.user_id);
-            if (!exists) return prev;
-            return prev.map((p) =>
-              p.userId === row.user_id
-                ? {
-                    ...p,
-                    status: row.status!,
-                    method: row.method ?? p.method,
-                    recordedAt: row.recorded_at ?? p.recordedAt,
-                    manualReason: row.manual_reason ?? p.manualReason,
-                    anomalyFlags: Array.isArray(row.anomaly_flags) ? row.anomaly_flags : [],
-                  }
-                : p,
-            );
-          });
-        },
-      )
-      .subscribe();
-
-    return () => {
-      void supabase.removeChannel(channel);
+    let cancelled = false;
+    type RecordRow = {
+      user_id?: string;
+      status?: AttendanceStatusValue;
+      method?: string;
+      recorded_at?: string;
+      manual_reason?: string | null;
+      anomaly_flags?: { code: string; detail: string }[];
     };
-  }, [session.id]);
+
+    const poll = async () => {
+      try {
+        const res = await fetch(`/api/sessions/${session.id}/records`, { cache: "no-store" });
+        if (!res.ok) return;
+        const json = (await res.json()) as { ok: boolean; data?: RecordRow[] };
+        if (cancelled || !json.ok || !json.data) return;
+
+        const byUser = new Map<string, RecordRow>();
+        for (const row of json.data) {
+          if (row.user_id && row.status) byUser.set(row.user_id, row);
+        }
+
+        setParticipants((prev) =>
+          prev.map((p) => {
+            const row = byUser.get(p.userId);
+            if (!row || !row.status) return p;
+            return {
+              ...p,
+              status: row.status,
+              method: row.method ?? p.method,
+              recordedAt: row.recorded_at ?? p.recordedAt,
+              manualReason: row.manual_reason ?? p.manualReason,
+              anomalyFlags: Array.isArray(row.anomaly_flags) ? row.anomaly_flags : [],
+            };
+          }),
+        );
+      } catch {
+        // Transient network errors are ignored; the next tick retries.
+      }
+    };
+
+    const interval = setInterval(() => void poll(), 4000);
+    return () => {
+      cancelled = true;
+      clearInterval(interval);
+    };
+  }, [session.id, sessionStatus]);
 
   const handleCloseSession = async () => {
     setClosing(true);

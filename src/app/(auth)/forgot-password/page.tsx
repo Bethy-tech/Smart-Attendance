@@ -17,7 +17,7 @@ export default function ForgotPasswordPage() {
     <AuthCardShell
       title="Reset your password"
       description="We will send a secure password recovery link to your institutional email."
-      supabaseConfigured={true}
+      databaseConfigured={true}
       footer={
         <Link href="/login" className="font-medium text-primary hover:underline">
           Back to sign in

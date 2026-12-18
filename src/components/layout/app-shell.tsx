@@ -185,13 +185,13 @@ export function AppShell({ children, authContext }: AppShellProps) {
                     <span
                       className={cn(
                         "size-2.5 rounded-full",
-                        authContext.supabaseConfigured ? "bg-present" : "bg-warning",
+                        authContext.databaseConfigured ? "bg-present" : "bg-warning",
                       )}
                     />
                   </div>
                 </TooltipTrigger>
                 <TooltipContent side="right">
-                  {authContext.supabaseConfigured ? "Supabase connected" : "Awaiting Supabase keys"}
+                  {authContext.databaseConfigured ? "Database connected" : "Awaiting database settings"}
                 </TooltipContent>
               </Tooltip>
             ) : (
@@ -199,11 +199,11 @@ export function AppShell({ children, authContext }: AppShellProps) {
                 <div className="min-w-0">
                   <p className="text-[11px] font-medium text-foreground">Database</p>
                   <p className="truncate font-mono text-[10px] text-secondary-foreground">
-                    {authContext.supabaseConfigured ? "Supabase ready" : "Keys pending"}
+                    {authContext.databaseConfigured ? "Database ready" : "Keys pending"}
                   </p>
                 </div>
-                <Badge variant={authContext.supabaseConfigured ? "present" : "warning"}>
-                  {authContext.supabaseConfigured ? "Live" : "Setup"}
+                <Badge variant={authContext.databaseConfigured ? "present" : "warning"}>
+                  {authContext.databaseConfigured ? "Live" : "Setup"}
                 </Badge>
               </div>
             )}

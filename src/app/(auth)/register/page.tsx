@@ -21,7 +21,7 @@ export default async function RegisterPage() {
     <AuthCardShell
       title="Create your Smart Attendance account"
       description="Register with your institutional or university email, then verify your institutional ID."
-      supabaseConfigured={ctx.supabaseConfigured}
+      databaseConfigured={ctx.databaseConfigured}
       footer={
         <span>
           Already have an account?{" "}
@@ -31,7 +31,7 @@ export default async function RegisterPage() {
         </span>
       }
     >
-      <RegisterForm supabaseConfigured={ctx.supabaseConfigured} />
+      <RegisterForm databaseConfigured={ctx.databaseConfigured} />
     </AuthCardShell>
   );
 }

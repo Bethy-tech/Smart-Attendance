@@ -7,15 +7,15 @@ import {
   generateRoomPin,
   hashQrToken,
 } from "@/lib/attendance/qr-token";
-import { getPublicEnvStatus } from "@/lib/env";
-import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { getEnvStatus } from "@/lib/env";
+import { createServerClient } from "@/lib/neon/server";
 import { openSessionSchema } from "@/lib/validation/attendance";
 import { formatZodError } from "@/lib/validation/common";
 
 export async function POST(request: NextRequest) {
-  if (!getPublicEnvStatus().isSupabaseConfigured) {
+  if (!getEnvStatus().isDatabaseConfigured) {
     return NextResponse.json(
-      { ok: false, code: "SUPABASE_NOT_CONFIGURED", message: "Hosted Supabase is not configured." },
+      { ok: false, code: "DATABASE_NOT_CONFIGURED", message: "The database is not configured." },
       { status: 503 },
     );
   }
@@ -35,10 +35,10 @@ export async function POST(request: NextRequest) {
     return NextResponse.json(formatZodError(parsed.error), { status: 400 });
   }
 
-  const supabase = await createSupabaseServerClient();
+  const db = await createServerClient();
   const {
     data: { user },
-  } = await supabase.auth.getUser();
+  } = await db.auth.getUser();
   if (!user) {
     return NextResponse.json(
       { ok: false, code: "UNAUTHENTICATED", message: "Authentication required." },
@@ -50,7 +50,7 @@ export async function POST(request: NextRequest) {
   const tokenHash = hashQrToken(opaqueToken);
   const roomPin = parsed.data.requirePin ? generateRoomPin() : null;
 
-  const { data: sessionId, error } = await supabase.rpc("open_attendance_session", {
+  const { data: sessionId, error } = await db.rpc("open_attendance_session", {
     p_course_offering_id: parsed.data.courseOfferingId ?? null,
     p_event_id: parsed.data.eventId ?? null,
     p_title: parsed.data.title,
